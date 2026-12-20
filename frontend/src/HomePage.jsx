@@ -1,9 +1,13 @@
-
-import { useState } from 'react'
-import './HomePage.css'
+import { useState } from "react";
+import "./HomePage.css";
+import ChatScreen from "./screens/ChatScreen.jsx";
 
 function HomePage() {
-  const [isChatOpen, setIsChatOpen] = useState(false)
+  const [isChatOpen, setIsChatOpen] = useState(false);
+
+  if (isChatOpen) {
+    return <ChatScreen onBack={() => setIsChatOpen(false)} />;
+  }
 
   return (
     <main className="home">
@@ -26,33 +30,27 @@ function HomePage() {
 
       <section className="help-card">
         <h1>Feeling uncomfortable?</h1>
-        <p>Tap once. Staff or a trusted woman nearby will quietly come to you.</p>
+        <p>
+          Tap once. Staff or a trusted woman nearby will quietly come to you.
+        </p>
 
         <div className="ring-outer">
           <div className="ring-inner">
-<button className="help-button" onClick={() => setIsChatOpen(true)}>
-
-
-
-            </button>
+            <button
+              className="help-button"
+              onClick={() => setIsChatOpen(true)}
+            ></button>
           </div>
         </div>
 
         <small>🔒 Only venue staff see your request</small>
       </section>
 
-      <a className="emergency" href="tel:100">In an emergency, call 100</a>
-
-      {isChatOpen && (
-        <div className="chat-window">
-          <button className="change-button" onClick={() => setIsChatOpen(false)}>
-            Close
-          </button>
-          <p>Chat goes here</p>
-        </div>
-      )}
+      <a className="emergency" href="tel:100">
+        In an emergency, call 100
+      </a>
     </main>
-  )
+  );
 }
 
-export default HomePage
+export default HomePage;

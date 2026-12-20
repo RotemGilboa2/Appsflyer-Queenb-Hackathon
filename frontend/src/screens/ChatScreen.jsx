@@ -1,7 +1,7 @@
 import "./ChatScreen.css";
 import { useRef, useState, useEffect } from "react";
 
-function ChatScreen() {
+function ChatScreen({ onBack }) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const messageEndRef = useRef(null);
@@ -43,8 +43,8 @@ function ChatScreen() {
   return (
     <div className="chat-container">
       <header className="chat-header">
-        <button className="back-button" aria-label="Back">
-          ‹
+        <button className="back-button" onClick={onBack}>
+          ❮
         </button>
         <span className="chat-avatar">🌙</span>
 
