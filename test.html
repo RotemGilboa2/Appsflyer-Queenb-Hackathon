@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>בדיקת צ'אט QueenB</title>
+</head>
+<body>
+  <h3>בדיקת WebSocket - חדר c101</h3>
+  <label>שם משתמשת (sender_id): </label>
+  <input id="senderId" value="u1" />
+  <br><br>
+  <input id="msgInput" placeholder="הקלידי הודעה..." />
+  <button onclick="sendMessage()">שלח</button>
+  <ul id="messages"></ul>
+
+  <script>
+    const ws = new WebSocket("ws://localhost:8000");
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "join_chat", chat_id: "c101" }));
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === "new_message") {
+        const li = document.createElement("li");
+        li.textContent = `[${data.sent_at}] ${data.sender_id}: ${data.content}`;
+        document.getElementById("messages").appendChild(li);
+      }
+    };
+
+    function sendMessage() {
+      const input = document.getElementById("msgInput");
+      const senderId = document.getElementById("senderId").value;
+      if (!input.value) return;
+
+      ws.send(JSON.stringify({
+        type: "send_message",
+        chat_id: "c101",
+        sender_id: senderId,
+        content: input.value
+      }));
+      input.value = "";
+    }
+  </script>
+</body>
+</html>
