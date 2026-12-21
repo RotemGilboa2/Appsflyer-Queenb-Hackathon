@@ -2,10 +2,9 @@ import "./ChatScreen.css";
 import { useRef, useState, useEffect } from "react";
 
 const CHAT_ID = "c101";
-const USER_ID = "u1";
 
 
-function ChatScreen({ onBack }) {
+function ChatScreen({ onBack, currentUserId = "u2" }) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const messageEndRef = useRef(null);
@@ -35,7 +34,7 @@ function ChatScreen({ onBack }) {
       JSON.stringify({
         type: "send_message",
         chat_id: CHAT_ID,
-        sender_id: USER_ID,
+        sender_id: currentUserId,
         content: text,
       })
     );
@@ -53,13 +52,13 @@ function ChatScreen({ onBack }) {
         const formatted = data.map((msg) => ({
           id: msg.id || crypto.randomUUID(),
           content: msg.content || msg.text,
-          type: msg.sender_id === USER_ID ? "sent" : "received",
+          type: msg.sender_id === currentUserId ? "sent" : "received",
           sent_at: formatTime(msg.sent_at),
         }));
         setMessages(formatted);
       })
       .catch((err) => console.error("Error loading messages:", err));
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     const ws = new WebSocket("ws://localhost:8000");
@@ -74,7 +73,7 @@ function ChatScreen({ onBack }) {
       const newMsg = {
         id: data.id || crypto.randomUUID(),
         content: data.content || data.text,
-        type: data.sender_id === USER_ID ? "sent" : "received",
+        type: data.sender_id === currentUserId ? "sent" : "received",
         sent_at: formatTime(data.sent_at),
       };
       setMessages((prev) => [...prev, newMsg]);
@@ -85,7 +84,7 @@ function ChatScreen({ onBack }) {
     return () => {
       ws.close();
     };
-  }, []);
+  }, [currentUserId]);
 
 
   return (
