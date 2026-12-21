@@ -20,10 +20,34 @@ router.post("/help-requests", (req, res) => {
   const newRequest = {
     id: "hr" + (helpRequests.length + 1),
     user_id,
-    status: "open"
+    status: "open",
+    created_at: new Date().toISOString()
   };
   helpRequests.push(newRequest);
   res.status(201).json(newRequest);
 });
+
+router.get("/help-requests", (req, res) => {
+  res.json(helpRequests);
+});
+
+router.patch("/help-requests/:id", (req, res) => {
+  const requestId = req.params.id;
+  const request = helpRequests.find((r) => r.id === requestId);
+
+  if (!request) {
+    return res.status(404).json({ error: "Help request not found" });
+  }
+
+  if (req.body?.status) {
+    request.status = req.body.status;
+  }
+  if (req.body?.assigned_guardian_id !== undefined) {
+    request.assigned_guardian_id = req.body.assigned_guardian_id;
+  }
+
+  res.json(request);
+});
+
 
 module.exports = router;

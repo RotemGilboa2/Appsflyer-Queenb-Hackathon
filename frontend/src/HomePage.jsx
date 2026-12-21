@@ -22,11 +22,34 @@ function HomePage() {
   const filteredLocations = locations.filter((place) =>
     place.toLowerCase().includes(search.trim().toLowerCase()),
   );
+
+  function handleRequestHelp() {
+    fetch("http://localhost:8000/help-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: "u2" }),
+    })
+      .then((res) => res.json())
+      .catch((err) => console.error("Error creating help request:", err))
+      .finally(() => {
+        setIsChatOpen(true);
+      });
+  }
+
   if (isChatOpen) {
     return <ChatScreen onBack={() => setIsChatOpen(false)} />;
   }
+  
   if (isHelpOpen) {
-    return <HelpRequest onBack={() => setIsHelpOpen(false)} />;
+    return (
+      <HelpRequest
+        onBack={() => setIsHelpOpen(false)}
+        onOpenChat={() => {
+          setIsHelpOpen(false);
+          setIsChatOpen(true);
+        }}
+      />
+    );
   }
 
   return (
@@ -101,7 +124,7 @@ function HomePage() {
 
         <div className="ring-outer">
           <div className="ring-inner">
-            <button className="help-button" onClick={() => setIsChatOpen(true)}>
+            <button className="help-button" onClick={handleRequestHelp}>
               Request Help
             </button>
           </div>
