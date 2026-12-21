@@ -1,12 +1,32 @@
 import { useState } from "react";
 import "./HomePage.css";
 import ChatScreen from "./screens/ChatScreen.jsx";
-
+import HelpRequest from "./HelpRequest.jsx";
 function HomePage() {
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [location, setLocation] = useState("Luna Bar");
+  const [isLocationOpen, setIsLocationOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const locations = [
+    "Luna Bar",
+    "Moon Club",
+    "Sky Lounge",
+    "Blue Bar",
+    "Royal Club",
+    "Luna Café",
+    "Sunset Beach",
+    "Star Lounge",
+  ];
 
+  const filteredLocations = locations.filter((place) =>
+    place.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   if (isChatOpen) {
     return <ChatScreen onBack={() => setIsChatOpen(false)} />;
+  }
+  if (isHelpOpen) {
+    return <HelpRequest onBack={() => setIsHelpOpen(false)} />;
   }
 
   return (
@@ -21,12 +41,57 @@ function HomePage() {
 
       <section className="location">
         <span className="pin">📍</span>
+
         <div className="place">
           <small>You're at</small>
-          <strong>Luna Bar</strong>
+          <strong>{location}</strong>
         </div>
-        <button className="change-button">Change</button>
+
+        <button
+          className="change-button"
+          onClick={() => {
+            setIsLocationOpen(!isLocationOpen);
+            setSearch("");
+          }}
+        >
+          {isLocationOpen ? "Close" : "Change"}
+        </button>
       </section>
+
+      {isLocationOpen && (
+        <div className="location-search">
+          <input
+            type="search"
+            placeholder="Search for a venue..."
+            aria-label="Search for a venue"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            autoFocus
+          />
+
+          <div className="location-results">
+            {filteredLocations.map((place) => (
+              <button
+                key={place}
+                className="location-option"
+                onClick={() => {
+                  setLocation(place);
+                  setIsLocationOpen(false);
+                  setSearch("");
+                }}
+              >
+                📍 {place}
+              </button>
+            ))}
+
+            {filteredLocations.length === 0 && <p>No locations found</p>}
+          </div>
+        </div>
+      )}
+
+      <button className="requests-button" onClick={() => setIsHelpOpen(true)}>
+        Provide Help
+      </button>
 
       <section className="help-card">
         <h1>Feeling uncomfortable?</h1>
@@ -36,10 +101,9 @@ function HomePage() {
 
         <div className="ring-outer">
           <div className="ring-inner">
-            <button
-              className="help-button"
-              onClick={() => setIsChatOpen(true)}
-            ></button>
+            <button className="help-button" onClick={() => setIsChatOpen(true)}>
+              Request Help
+            </button>
           </div>
         </div>
 

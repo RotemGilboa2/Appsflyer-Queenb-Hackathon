@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap");
 
 body {
   margin: 0;
@@ -16,16 +16,15 @@ body {
 
 .help-requests-page {
   width: 100%;
-  max-width: 420px;
-  min-height: 100vh;
-  margin: 0 auto;
+  min-height: 100%;
+  margin: 0;
   padding: 32px 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
   background: #f3f0f9;
   color: #2a1f45;
-  font-family: 'Nunito', sans-serif;
+  font-family: "Nunito", sans-serif;
   text-align: left;
 }
 
@@ -41,7 +40,9 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 600 22px 'Fredoka', sans-serif;
+  font:
+    600 22px "Fredoka",
+    sans-serif;
   color: #2a1f45;
 }
 
@@ -59,7 +60,9 @@ body {
   border-radius: 999px;
   background: white;
   color: #2a1f45;
-  font: 700 13px 'Nunito', sans-serif;
+  font:
+    700 13px "Nunito",
+    sans-serif;
   box-shadow: 0 2px 8px rgba(42, 31, 69, 0.05);
 }
 
@@ -78,7 +81,9 @@ body {
 .help-requests-page .page-header h1 {
   margin: 0 0 6px;
   color: #2a1f45;
-  font: 600 32px/1.2 'Fredoka', sans-serif;
+  font:
+    600 32px/1.2 "Fredoka",
+    sans-serif;
   letter-spacing: 0;
 }
 
@@ -126,7 +131,9 @@ body {
   gap: 6px;
   padding: 5px 12px;
   border-radius: 999px;
-  font: 700 13px 'Nunito', sans-serif;
+  font:
+    700 13px "Nunito",
+    sans-serif;
 }
 
 .help-requests-page .badge-new {
@@ -171,9 +178,13 @@ body {
   border: none;
   border-radius: 999px;
   padding: 14px 20px;
-  font: 700 15px 'Nunito', sans-serif;
+  font:
+    700 15px "Nunito",
+    sans-serif;
   cursor: pointer;
-  transition: transform 0.1s ease, opacity 0.15s ease;
+  transition:
+    transform 0.1s ease,
+    opacity 0.15s ease;
 }
 
 .help-requests-page .action-btn:hover {
@@ -213,4 +224,129 @@ body {
   font-size: 13px;
   color: #6a5a8c;
 }
- 
+.requests-back-button {
+  background: none;
+  border: none;
+  color: #7955a3;
+  font-size: 28px;
+  cursor: pointer;
+  padding: 5px;
+}
+/* התאמה למסכי טלפון */
+@media (max-height: 850px) {
+  .help-requests-page {
+    padding: 20px 16px;
+    gap: 12px;
+  }
+
+  .help-requests-page .top {
+    margin-bottom: 4px;
+  }
+
+  .help-requests-page .logo {
+    font-size: 20px;
+  }
+
+  .help-requests-page .logo-icon {
+    font-size: 28px;
+  }
+
+  .help-requests-page .page-header h1 {
+    font-size: 27px;
+  }
+
+  .help-requests-page .requests-list {
+    gap: 12px;
+  }
+
+  .help-requests-page .request-card {
+    padding: 16px;
+    border-radius: 24px;
+  }
+
+  .help-requests-page .card-top {
+    margin-bottom: 12px;
+  }
+
+  .help-requests-page .request-message {
+    font-size: 16px;
+    margin-bottom: 14px;
+  }
+
+  .help-requests-page .action-btn {
+    padding: 12px 16px;
+  }
+
+  .help-requests-page .footer-note {
+    padding-top: 12px;
+  }
+}
+
+/* התאמה למסכים קטנים כמו iPhone SE */
+@media (max-height: 700px) {
+  .help-requests-page {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .help-requests-page .top {
+    margin-bottom: 0;
+  }
+
+  .help-requests-page .logo {
+    font-size: 18px;
+    gap: 5px;
+  }
+
+  .help-requests-page .logo-icon {
+    font-size: 24px;
+  }
+
+  .help-requests-page .venue-pill {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+
+  .help-requests-page .page-header h1 {
+    font-size: 24px;
+    margin-bottom: 4px;
+  }
+
+  .help-requests-page .summary {
+    font-size: 13px;
+  }
+
+  .help-requests-page .requests-list {
+    gap: 10px;
+  }
+
+  .help-requests-page .request-card {
+    padding: 14px;
+    border-radius: 20px;
+  }
+
+  .help-requests-page .card-top {
+    margin-bottom: 10px;
+  }
+
+  .help-requests-page .request-message {
+    font-size: 15px;
+    margin-bottom: 12px;
+    line-height: 1.35;
+  }
+
+  .help-requests-page .action-btn {
+    padding: 10px 14px;
+    font-size: 14px;
+    min-height: 44px;
+  }
+
+  .help-requests-page .footer-note {
+    padding-top: 8px;
+    font-size: 12px;
+  }
+
+  .requests-back-button {
+    font-size: 24px;
+  }
+}
