@@ -2,7 +2,11 @@ import { useState } from "react";
 import "./HomePage.css";
 import ChatScreen from "./screens/ChatScreen.jsx";
 import HelpRequest from "./HelpRequest.jsx";
+import LogIn from "./LogIn.jsx"; 
 function HomePage() {
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
+const [isLoggedIn, setIsLoggedIn] = useState(false);
+const [userName, setUserName] = useState("");
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [location, setLocation] = useState("Luna Bar");
@@ -28,16 +32,34 @@ function HomePage() {
   if (isHelpOpen) {
     return <HelpRequest onBack={() => setIsHelpOpen(false)} />;
   }
+  if(isLoginOpen){
+    return <LogIn onBack={()=> setIsLoginOpen(false)} />;
+  }
+  
 
   return (
     <main className="home">
-      <header className="top">
-        <div className="logo">
-          <span className="logo-icon">◎</span>
-          Safe Night
-        </div>
-        <span className="tagline">Woman For Woman</span>
-      </header>
+
+<header className="top">
+  <div className="brand">
+    <div className="logo">
+      <span className="logo-icon">◎</span>
+      Safe Night
+    </div>
+    <span className="tagline">Woman For Woman</span>
+  </div>
+
+  {isLoggedIn ? (
+    <span className="welcome">Hi Avital </span>
+  ) : (
+    <button
+      className="login-button"
+      onClick={() => setIsLoginOpen(true)}
+    >
+      Login
+    </button>
+  )}
+</header>
 
       <section className="location">
         <span className="pin">📍</span>
