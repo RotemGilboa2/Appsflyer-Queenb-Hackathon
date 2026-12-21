@@ -8,6 +8,7 @@ function HomePage() {
   const [location, setLocation] = useState("Luna Bar");
   const [isLocationOpen, setIsLocationOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [currentUserId, setCurrentUserId] = useState("u2");
   const locations = [
     "Luna Bar",
     "Moon Club",
@@ -32,12 +33,18 @@ function HomePage() {
       .then((res) => res.json())
       .catch((err) => console.error("Error creating help request:", err))
       .finally(() => {
+        setCurrentUserId("u2");
         setIsChatOpen(true);
       });
   }
 
   if (isChatOpen) {
-    return <ChatScreen onBack={() => setIsChatOpen(false)} />;
+    return (
+       <ChatScreen 
+        currentUserId={currentUserId}
+        onBack={() => setIsChatOpen(false)}
+        />
+    );
   }
   
   if (isHelpOpen) {
@@ -45,6 +52,7 @@ function HomePage() {
       <HelpRequest
         onBack={() => setIsHelpOpen(false)}
         onOpenChat={() => {
+          setCurrentUserId("u1");
           setIsHelpOpen(false);
           setIsChatOpen(true);
         }}
