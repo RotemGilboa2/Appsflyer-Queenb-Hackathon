@@ -1,0 +1,352 @@
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap");
+
+body {
+  margin: 0;
+  background: #f3f0f9;
+}
+
+#root {
+  border: none;
+}
+
+.help-requests-page,
+.help-requests-page * {
+  box-sizing: border-box;
+}
+
+.help-requests-page {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: #f3f0f9;
+  color: #2a1f45;
+  font-family: "Nunito", sans-serif;
+  text-align: left;
+}
+
+/* כותרת עליונה (לוגו + תגית מיקום) */
+.help-requests-page .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.help-requests-page .logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    600 22px "Fredoka",
+    sans-serif;
+  color: #2a1f45;
+}
+
+.help-requests-page .logo-icon {
+  color: #5b4694;
+  font-size: 32px;
+  line-height: 1;
+}
+
+.help-requests-page .venue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: white;
+  color: #2a1f45;
+  font:
+    700 13px "Nunito",
+    sans-serif;
+  box-shadow: 0 2px 8px rgba(42, 31, 69, 0.05);
+}
+
+.help-requests-page .venue-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38a173;
+}
+
+/* כותרת העמוד ושורת הספירה */
+.help-requests-page .page-header {
+  margin-bottom: 4px;
+}
+
+.help-requests-page .page-header h1 {
+  margin: 0 0 6px;
+  color: #2a1f45;
+  font:
+    600 32px/1.2 "Fredoka",
+    sans-serif;
+  letter-spacing: 0;
+}
+
+.help-requests-page .summary {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6a5a8c;
+}
+
+/* רשימת הכרטיסים */
+.help-requests-page .requests-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.help-requests-page .request-card {
+  border-radius: 28px;
+  padding: 20px;
+}
+
+.help-requests-page .card-new {
+  background: #3b2d5c;
+  color: white;
+  box-shadow: 0 12px 24px rgba(42, 31, 69, 0.16);
+}
+
+.help-requests-page .card-progress {
+  background: white;
+  color: #2a1f45;
+  box-shadow: 0 2px 10px rgba(42, 31, 69, 0.04);
+}
+
+.help-requests-page .card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.help-requests-page .status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font:
+    700 13px "Nunito",
+    sans-serif;
+}
+
+.help-requests-page .badge-new {
+  background: rgba(255, 255, 255, 0.14);
+  color: white;
+}
+
+.help-requests-page .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: white;
+}
+
+.help-requests-page .badge-progress {
+  background: #ede9f6;
+  color: #4b3a7a;
+}
+
+.help-requests-page .timestamp {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.help-requests-page .card-new .timestamp {
+  color: #d9cff0;
+}
+
+.help-requests-page .card-progress .timestamp {
+  color: #6a5a8c;
+}
+
+.help-requests-page .request-message {
+  margin: 0 0 20px;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.help-requests-page .action-btn {
+  width: 100%;
+  border: none;
+  border-radius: 999px;
+  padding: 14px 20px;
+  font:
+    700 15px "Nunito",
+    sans-serif;
+  cursor: pointer;
+  transition:
+    transform 0.1s ease,
+    opacity 0.15s ease;
+}
+
+.help-requests-page .action-btn:hover {
+  opacity: 0.92;
+}
+
+.help-requests-page .action-btn:active {
+  transform: scale(0.96);
+}
+
+.help-requests-page .btn-new {
+  background: white;
+  color: #2a1f45;
+}
+
+.help-requests-page .btn-progress {
+  background: #ede9f6;
+  color: #4b3a7a;
+}
+
+.help-requests-page .empty-state {
+  margin: 0;
+  padding: 28px 20px;
+  border-radius: 28px;
+  background: white;
+  color: #6a5a8c;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* הערה תחתונה */
+.help-requests-page .footer-note {
+  margin-top: auto;
+  padding-top: 24px;
+  text-align: center;
+  font-size: 13px;
+  color: #6a5a8c;
+}
+.requests-back-button {
+  background: none;
+  border: none;
+  color: #7955a3;
+  font-size: 28px;
+  cursor: pointer;
+  padding: 5px;
+}
+/* התאמה למסכי טלפון */
+@media (max-height: 850px) {
+  .help-requests-page {
+    padding: 20px 16px;
+    gap: 12px;
+  }
+
+  .help-requests-page .top {
+    margin-bottom: 4px;
+  }
+
+  .help-requests-page .logo {
+    font-size: 20px;
+  }
+
+  .help-requests-page .logo-icon {
+    font-size: 28px;
+  }
+
+  .help-requests-page .page-header h1 {
+    font-size: 27px;
+  }
+
+  .help-requests-page .requests-list {
+    gap: 12px;
+  }
+
+  .help-requests-page .request-card {
+    padding: 16px;
+    border-radius: 24px;
+  }
+
+  .help-requests-page .card-top {
+    margin-bottom: 12px;
+  }
+
+  .help-requests-page .request-message {
+    font-size: 16px;
+    margin-bottom: 14px;
+  }
+
+  .help-requests-page .action-btn {
+    padding: 12px 16px;
+  }
+
+  .help-requests-page .footer-note {
+    padding-top: 12px;
+  }
+}
+
+/* התאמה למסכים קטנים כמו iPhone SE */
+@media (max-height: 700px) {
+  .help-requests-page {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .help-requests-page .top {
+    margin-bottom: 0;
+  }
+
+  .help-requests-page .logo {
+    font-size: 18px;
+    gap: 5px;
+  }
+
+  .help-requests-page .logo-icon {
+    font-size: 24px;
+  }
+
+  .help-requests-page .venue-pill {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+
+  .help-requests-page .page-header h1 {
+    font-size: 24px;
+    margin-bottom: 4px;
+  }
+
+  .help-requests-page .summary {
+    font-size: 13px;
+  }
+
+  .help-requests-page .requests-list {
+    gap: 10px;
+  }
+
+  .help-requests-page .request-card {
+    padding: 14px;
+    border-radius: 20px;
+  }
+
+  .help-requests-page .card-top {
+    margin-bottom: 10px;
+  }
+
+  .help-requests-page .request-message {
+    font-size: 15px;
+    margin-bottom: 12px;
+    line-height: 1.35;
+  }
+
+  .help-requests-page .action-btn {
+    padding: 10px 14px;
+    font-size: 14px;
+    min-height: 44px;
+  }
+
+  .help-requests-page .footer-note {
+    padding-top: 8px;
+    font-size: 12px;
+  }
+
+  .requests-back-button {
+    font-size: 24px;
+  }
+}
