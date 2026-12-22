@@ -9,6 +9,8 @@ function HomePage() {
   const [isLocationOpen, setIsLocationOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [currentUserId, setCurrentUserId] = useState("u2");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [requestError, setRequestError] = useState("");
   const locations = [
     "Luna Bar",
     "Moon Club",
@@ -24,29 +26,44 @@ function HomePage() {
     place.toLowerCase().includes(search.trim().toLowerCase()),
   );
 
-  function handleRequestHelp() {
-    fetch("http://localhost:8000/help-requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: "u2" }),
-    })
-      .then((res) => res.json())
-      .catch((err) => console.error("Error creating help request:", err))
-      .finally(() => {
-        setCurrentUserId("u2");
-        setIsChatOpen(true);
+  async function handleRequestHelp() {
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    setRequestError("");
+
+    try {
+      const response = await fetch("http://localhost:8000/help-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: currentUserId }),
       });
+
+      if (!response.ok) {
+        throw new Error("Failed to create help request");
+      }
+
+      const newRequest = await response.json();
+      console.log("Help request created:", newRequest);
+
+      setIsChatOpen(true);
+    } catch (error) {
+      console.error("Error creating help request:", error);
+      setRequestError("Could not send your request. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   if (isChatOpen) {
     return (
-       <ChatScreen 
+      <ChatScreen
         currentUserId={currentUserId}
         onBack={() => setIsChatOpen(false)}
-        />
+      />
     );
   }
-  
+
   if (isHelpOpen) {
     return (
       <HelpRequest
@@ -132,11 +149,16 @@ function HomePage() {
 
         <div className="ring-outer">
           <div className="ring-inner">
-            <button className="help-button" onClick={handleRequestHelp}>
-              Request Help
+            <button
+              className="help-button"
+              onClick={handleRequestHelp}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "Sending..." : "Request Help"}
             </button>
           </div>
         </div>
+        {requestError && <p role="alert">{requestError}</p>}
 
         <small>🔒 Only venue staff see your request</small>
       </section>
