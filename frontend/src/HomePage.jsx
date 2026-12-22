@@ -13,6 +13,7 @@ function HomePage() {
   const [requestError, setRequestError] = useState("");
   const [activeRequest, setActiveRequest] = useState(null);
   const [isLoadingRequest, setIsLoadingRequest] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
   const locations = [
     "Luna Bar",
     "Moon Club",
@@ -77,7 +78,7 @@ function HomePage() {
     loadActiveRequest();
 
     return () => controller.abort();
-  }, [currentUserId, isChatOpen, isHelpOpen]);
+  }, [currentUserId, isChatOpen, isHelpOpen, retryCount]);
   async function handleRequestHelp() {
     if (isSubmitting) return;
 
@@ -92,7 +93,9 @@ function HomePage() {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to create help request");
+        throw new Error(
+          "Could not check your active request. Please try again.",
+        );
       }
 
       const newRequest = await response.json();
@@ -227,7 +230,19 @@ function HomePage() {
             </div>
           </div>
         )}
-        {requestError && <p role="alert">{requestError}</p>}
+        {requestError && (
+          <div>
+            <p role="alert">{requestError}</p>
+
+            <button
+              type="button"
+              onClick={() => setRetryCount((previous) => previous + 1)}
+              disabled={isLoadingRequest || isSubmitting}
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
         <small>🔒 Only venue staff see your request</small>
       </section>
