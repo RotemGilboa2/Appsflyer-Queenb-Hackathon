@@ -2,7 +2,12 @@ import { useState, useEffect } from "react";
 import "./HomePage.css";
 import ChatScreen from "./screens/ChatScreen.jsx";
 import HelpRequest from "./HelpRequest.jsx";
+import LogIn from "./LogIn.jsx";
+import { getCurrentUser, signOut } from "./services/authService.js";
 function HomePage() {
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
+const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
+  const [userName, setUserName] = useState(() => getCurrentUser()?.name ?? "");
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [location, setLocation] = useState("Luna Bar");
@@ -127,22 +132,60 @@ function HomePage() {
         onBack={() => setIsHelpOpen(false)}
         onOpenChat={() => {
           setCurrentUserId("u1");
-          setIsHelpOpen(false);
           setIsChatOpen(true);
         }}
       />
     );
   }
+  if (isLoginOpen) {
+    return (
+      <LogIn
+        onBack={() => setIsLoginOpen(false)}
+        onLoginSuccess={(user) => {
+          setUserName(user.name);
+          setIsLoggedIn(true);
+          setIsLoginOpen(false);
+        }}
+      />
+    );
+  }
+  
 
   return (
     <main className="home">
-      <header className="top">
-        <div className="logo">
-          <span className="logo-icon">◎</span>
-          Safe Night
-        </div>
-        <span className="tagline">Woman For Woman</span>
-      </header>
+
+<header className="top">
+  <div className="brand">
+    <div className="logo">
+      <span className="logo-icon">◎</span>
+      Safe Night
+    </div>
+    <span className="tagline">Woman For Woman</span>
+  </div>
+
+  {isLoggedIn ? (
+    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <span className="welcome">Hi {userName}</span>
+      <button
+        className="login-button"
+        onClick={() => {
+          signOut();
+          setIsLoggedIn(false);
+          setUserName("");
+        }}
+      >
+        Sign Out
+      </button>
+    </div>
+  ) : (
+    <button
+      className="login-button"
+      onClick={() => setIsLoginOpen(true)}
+    >
+      Login
+    </button>
+  )}
+</header>
 
       <section className="location">
         <span className="pin">📍</span>
@@ -194,7 +237,7 @@ function HomePage() {
         </div>
       )}
 
-      <button className="requests-button" onClick={() => setIsHelpOpen(true)}>
+      <button className="requests-button" onClick={() => (isLoggedIn ? setIsHelpOpen(true) : setIsLoginOpen(true))}>
         Provide Help
       </button>
 

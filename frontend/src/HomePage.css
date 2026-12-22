@@ -41,6 +41,63 @@ body {
   font-size: 14px;
   color: #6a5a8c;
 }
+/* Welcome message after login */
+.welcome {
+  background: #ede9f6;
+  color: #4b3a7a;
+  border: 1px solid #d8cfea;
+  border-radius: 20px;
+  padding: 9px 20px;
+  font: 700 14px "Nunito", sans-serif;
+}
+
+/* Login button */
+.login-button {
+  background: #ede9f6;
+  color: #4b3a7a;
+  border: 1px solid #d8cfea;
+  border-radius: 20px;
+  padding: 9px 20px;
+  font: 700 14px "Nunito", sans-serif;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.login-button:hover {
+  background: #ded5ef;
+  transform: translateY(-1px);
+}
+
+/* Login required message */
+.login-required {
+  background: white;
+  color: #2a1f45;
+  padding: 30px 20px;
+  border-radius: 24px;
+  text-align: center;
+  font-family: "Nunito", sans-serif;
+}
+
+.login-required h2 {
+  color: #4b3a7a;
+  font-family: "Fredoka", sans-serif;
+  font-size: 26px;
+}
+
+.login-required p {
+  line-height: 1.5;
+  color: #6a5a8c;
+}
+
+.login-required button {
+  background: #3b2d5c;
+  color: white;
+  border: none;
+  border-radius: 20px;
+  padding: 12px 28px;
+  font: 700 15px "Nunito", sans-serif;
+  cursor: pointer;
+}
 
 .location {
   display: flex;
