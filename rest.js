@@ -95,7 +95,9 @@ router.post("/help-requests", async (req, res) => {
       user_id,
       chat_id: chatRef.id,
       status: "new",
-      topic: topic.trim() || generateTopicTitle(req.body?.first_message || ""),
+      topic:
+        topic.trim() ||
+        (await generateTopicTitle(req.body?.first_message || "")),
       guardian_id: null,
       created_at: now,
     };
