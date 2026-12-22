@@ -80,7 +80,8 @@ function HomePage() {
     return () => controller.abort();
   }, [currentUserId, isChatOpen, isHelpOpen, retryCount]);
   async function handleRequestHelp() {
-    if (isSubmitting) return;
+    if (isSubmitting || isLoadingRequest || activeRequest || requestError)
+      return;
 
     setIsSubmitting(true);
     setRequestError("");
@@ -93,9 +94,7 @@ function HomePage() {
       });
 
       if (!response.ok) {
-        throw new Error(
-          "Could not check your active request. Please try again.",
-        );
+        throw new Error("Failed to create help request");
       }
 
       const newRequest = await response.json();
@@ -104,7 +103,7 @@ function HomePage() {
       setIsChatOpen(true);
     } catch (error) {
       console.error("Error creating help request:", error);
-      setRequestError("Could not send your request. Please try again.");
+      setRequestError("Could not check your active request. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
