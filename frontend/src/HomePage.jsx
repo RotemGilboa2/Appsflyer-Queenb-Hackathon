@@ -6,7 +6,7 @@ import LogIn from "./LogIn.jsx";
 import { getCurrentUser, signOut } from "./services/authService.js";
 function HomePage() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
-const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
+  const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
   const [userName, setUserName] = useState(() => getCurrentUser()?.name ?? "");
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -14,6 +14,9 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
   const [isLocationOpen, setIsLocationOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [currentUserId, setCurrentUserId] = useState("u2");
+  const [activeChatId, setActiveChatId] = useState(
+    () => localStorage.getItem("activeChatId") || null,
+  );
   const locations = [
     "Luna Bar",
     "Moon Club",
@@ -30,33 +33,45 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
   );
 
   function handleRequestHelp() {
+    if (activeChatId) {
+      setCurrentUserId("u2");
+      setIsChatOpen(true);
+      return;
+    }
+
     fetch("http://localhost:8000/help-requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ user_id: "u2" }),
     })
       .then((res) => res.json())
-      .catch((err) => console.error("Error creating help request:", err))
-      .finally(() => {
+      .then((data) => {
+        if (data?.chat_id) {
+          localStorage.setItem("activeChatId", data.chat_id);
+          setActiveChatId(data.chat_id);
+        }
         setCurrentUserId("u2");
         setIsChatOpen(true);
-      });
+      })
+      .catch((err) => console.error("Error creating help request:", err));
   }
 
   if (isChatOpen) {
     return (
-       <ChatScreen 
+      <ChatScreen
         currentUserId={currentUserId}
+        chatId={activeChatId}
         onBack={() => setIsChatOpen(false)}
-        />
+      />
     );
   }
-  
+
   if (isHelpOpen) {
     return (
       <HelpRequest
         onBack={() => setIsHelpOpen(false)}
-        onOpenChat={() => {
+        onOpenChat={(chatId) => {
+          setActiveChatId(chatId);
           setCurrentUserId("u1");
           setIsChatOpen(true);
         }}
@@ -75,43 +90,38 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
       />
     );
   }
-  
 
   return (
     <main className="home">
+      <header className="top">
+        <div className="brand">
+          <div className="logo">
+            <span className="logo-icon">◎</span>
+            Safe Night
+          </div>
+          <span className="tagline">Woman For Woman</span>
+        </div>
 
-<header className="top">
-  <div className="brand">
-    <div className="logo">
-      <span className="logo-icon">◎</span>
-      Safe Night
-    </div>
-    <span className="tagline">Woman For Woman</span>
-  </div>
-
-  {isLoggedIn ? (
-    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-      <span className="welcome">Hi {userName}</span>
-      <button
-        className="login-button"
-        onClick={() => {
-          signOut();
-          setIsLoggedIn(false);
-          setUserName("");
-        }}
-      >
-        Sign Out
-      </button>
-    </div>
-  ) : (
-    <button
-      className="login-button"
-      onClick={() => setIsLoginOpen(true)}
-    >
-      Login
-    </button>
-  )}
-</header>
+        {isLoggedIn ? (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span className="welcome">Hi {userName}</span>
+            <button
+              className="login-button"
+              onClick={() => {
+                signOut();
+                setIsLoggedIn(false);
+                setUserName("");
+              }}
+            >
+              Sign Out
+            </button>
+          </div>
+        ) : (
+          <button className="login-button" onClick={() => setIsLoginOpen(true)}>
+            Login
+          </button>
+        )}
+      </header>
 
       <section className="location">
         <span className="pin">📍</span>
@@ -163,7 +173,12 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
         </div>
       )}
 
-      <button className="requests-button" onClick={() => (isLoggedIn ? setIsHelpOpen(true) : setIsLoginOpen(true))}>
+      <button
+        className="requests-button"
+        onClick={() =>
+          isLoggedIn ? setIsHelpOpen(true) : setIsLoginOpen(true)
+        }
+      >
         Provide Help
       </button>
 

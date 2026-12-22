@@ -2,7 +2,11 @@ import "./ChatScreen.css";
 import { useRef, useState, useEffect } from "react";
 import { getMessages, WS_URL } from "../services/apiService.js";
 
-function ChatScreen({ onBack, currentUserId = "u2", chatId: CHAT_ID = "c101" }) { 
+function ChatScreen({
+  onBack,
+  currentUserId = "u2",
+  chatId: CHAT_ID = "c101",
+}) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const messageEndRef = useRef(null);
@@ -17,18 +21,17 @@ function ChatScreen({ onBack, currentUserId = "u2", chatId: CHAT_ID = "c101" }) 
   const wsRef = useRef(null);
 
   function formatTime(isoOrDate) {
-  if (!isoOrDate) return "";
-  const date = new Date(isoOrDate);
-  if (isNaN(date.getTime())) return isoOrDate;
-  return date.toLocaleTimeString("he-IL", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
+    if (!isoOrDate) return "";
+    const date = new Date(isoOrDate);
+    if (isNaN(date.getTime())) return isoOrDate;
+    return date.toLocaleTimeString("he-IL", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
 
-
-    function sendMessage(text) {
+  function sendMessage(text) {
     if (text.trim() === "") return;
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
       console.error("WebSocket is not connected yet");
@@ -41,7 +44,7 @@ function ChatScreen({ onBack, currentUserId = "u2", chatId: CHAT_ID = "c101" }) 
         chat_id: CHAT_ID,
         sender_id: currentUserId,
         content: text,
-      })
+      }),
     );
     setMessage("");
   }
@@ -59,7 +62,11 @@ function ChatScreen({ onBack, currentUserId = "u2", chatId: CHAT_ID = "c101" }) 
       return {
         id: msg.id,
         content: msg.content,
-        type: isBot ? "bot" : msg.sender_id === currentUserId ? "sent" : "received",
+        type: isBot
+          ? "bot"
+          : msg.sender_id === currentUserId
+            ? "sent"
+            : "received",
         sent_at: formatTime(msg.sent_at),
       };
     }
@@ -117,7 +124,12 @@ function ChatScreen({ onBack, currentUserId = "u2", chatId: CHAT_ID = "c101" }) 
     return () => {
       isActive = false;
       clearTimeout(retryTimer);
-      wsRef.current?.close();
+      const currentWs = wsRef.current;
+      if (currentWs?.readyState === WebSocket.OPEN) {
+        currentWs.close();
+      } else if (currentWs?.readyState === WebSocket.CONNECTING) {
+        currentWs.onopen = () => currentWs.close();
+      }
     };
   }, [currentUserId, CHAT_ID]);
 
@@ -136,12 +148,16 @@ function ChatScreen({ onBack, currentUserId = "u2", chatId: CHAT_ID = "c101" }) 
       </header>
 
       <main className="chat-messages">
-        {!isConnected && !isLoading && <p className="chat-status">Reconnecting...</p>}
+        {!isConnected && !isLoading && (
+          <p className="chat-status">Reconnecting...</p>
+        )}
         {isLoading && <p className="chat-status">Loading messages...</p>}
         {error && <p className="chat-status">{error}</p>}
         {messages.map((msg) => (
           <div key={msg.id} className={`message ${msg.type}`}>
-            {msg.type === "bot" && <strong className="bot-name">🤖 Safe Night Bot</strong>}
+            {msg.type === "bot" && (
+              <strong className="bot-name">🤖 Safe Night Bot</strong>
+            )}
             {msg.content}
             <span className="message-time">{msg.sent_at}</span>
           </div>
@@ -150,7 +166,11 @@ function ChatScreen({ onBack, currentUserId = "u2", chatId: CHAT_ID = "c101" }) 
       </main>
       <div className="quick-replies">
         {quickReplies.map((text) => (
-          <button key={text} className="quick-reply" onClick={() => sendMessage(text)}>
+          <button
+            key={text}
+            className="quick-reply"
+            onClick={() => sendMessage(text)}
+          >
             {text}
           </button>
         ))}
