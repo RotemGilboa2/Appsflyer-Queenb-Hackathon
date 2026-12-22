@@ -24,7 +24,8 @@ function HelpRequest({ onBack, onOpenChat }) {
         setError("");
       } catch (err) {
         console.error("Error loading help requests:", err);
-        if (isActive) setError("Could not load requests. Is the server running?");
+        if (isActive)
+          setError("Could not load requests. Is the server running?");
       } finally {
         if (isActive) setIsLoading(false);
       }
@@ -39,21 +40,21 @@ function HelpRequest({ onBack, onOpenChat }) {
   }, [isGuardian]);
 
   const activeRequests = helpRequests
-    .filter((req) => req.status === "open" || req.status === "assigned")
+    .filter((req) => req.status === "new" || req.status === "in_progress")
     .sort(
-      (a, b) => (a.status === "open" ? 0 : 1) - (b.status === "open" ? 0 : 1),
+      (a, b) => (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1),
     );
 
-  const newCount = helpRequests.filter((req) => req.status === "open").length;
+  const newCount = helpRequests.filter((req) => req.status === "new").length;
   const inProgressCount = helpRequests.filter(
-    (req) => req.status === "assigned",
+    (req) => req.status === "in_progress",
   ).length;
 
-  async function handleTakeRequest(requestId) {
-    setTakingId(requestId);
+  async function handleTakeRequest(req) {
+    setTakingId(req.id);
     try {
-      await takeHelpRequest(requestId, user.id);
-      onOpenChat(requestId);
+      await takeHelpRequest(req.id, user.id);
+      onOpenChat(req.chat_id || req.id);
     } catch (err) {
       console.error("Error taking help request:", err);
       setError("Could not take this request. Please try again.");
@@ -106,15 +107,14 @@ function HelpRequest({ onBack, onOpenChat }) {
           <p className="empty-state">No open help requests right now.</p>
         ) : (
           activeRequests.map((req) => {
-            const isNew = req.status === "open";
+            const isNew = req.status === "new";
             const displayTime = req.created_at
               ? new Date(req.created_at).toLocaleTimeString("he-IL", {
                   hour: "2-digit",
                   minute: "2-digit",
                   hour12: false,
-              })
+                })
               : "";
-
 
             return (
               <article
@@ -133,7 +133,7 @@ function HelpRequest({ onBack, onOpenChat }) {
                 </div>
 
                 <p className="request-message">
-                  Help request from {req.user_id}
+                  {req.topic || `Help request from ${req.user_id}`}
                 </p>
 
                 <button
@@ -141,10 +141,14 @@ function HelpRequest({ onBack, onOpenChat }) {
                   className={`action-btn ${isNew ? "btn-new" : "btn-progress"}`}
                   disabled={takingId !== null}
                   onClick={() =>
-                    isNew ? handleTakeRequest(req.id) : onOpenChat(req.id)
+                    isNew ? handleTakeRequest(req) : onOpenChat(req.chat_id || req.id)
                   }
                 >
-                  {takingId === req.id ? "Opening..." : isNew ? "Reply privately" : "Open chat"}
+                  {takingId === req.id
+                    ? "Opening..."
+                    : isNew
+                      ? "Reply privately"
+                      : "Open chat"}
                 </button>
               </article>
             );
