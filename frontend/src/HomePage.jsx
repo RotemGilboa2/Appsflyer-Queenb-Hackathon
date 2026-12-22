@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./HomePage.css";
 import ChatScreen from "./screens/ChatScreen.jsx";
 import HelpRequest from "./HelpRequest.jsx";
@@ -11,6 +11,8 @@ function HomePage() {
   const [currentUserId, setCurrentUserId] = useState("u2");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [requestError, setRequestError] = useState("");
+  const [activeRequest, setActiveRequest] = useState(null);
+  const [isLoadingRequest, setIsLoadingRequest] = useState(true);
   const locations = [
     "Luna Bar",
     "Moon Club",
@@ -25,7 +27,57 @@ function HomePage() {
   const filteredLocations = locations.filter((place) =>
     place.toLowerCase().includes(search.trim().toLowerCase()),
   );
+  useEffect(() => {
+    if (isChatOpen || isHelpOpen) return;
 
+    const controller = new AbortController();
+
+    async function loadActiveRequest() {
+      setIsLoadingRequest(true);
+      setRequestError("");
+
+      try {
+        const response = await fetch("http://localhost:8000/help-requests", {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Failed to load active request");
+        }
+
+        const requests = await response.json();
+
+        if (!Array.isArray(requests)) {
+          throw new Error("Invalid help requests response");
+        }
+
+        const request = requests
+          .filter(
+            (item) =>
+              item.user_id === currentUserId &&
+              (item.status === "open" || item.status === "assigned"),
+          )
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+
+        setActiveRequest(request ?? null);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        console.error("Error loading active request:", error);
+        setRequestError(
+          "Could not check your active request. Please refresh to try again.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingRequest(false);
+        }
+      }
+    }
+
+    loadActiveRequest();
+
+    return () => controller.abort();
+  }, [currentUserId, isChatOpen, isHelpOpen]);
   async function handleRequestHelp() {
     if (isSubmitting) return;
 
@@ -44,7 +96,7 @@ function HomePage() {
       }
 
       const newRequest = await response.json();
-      console.log("Help request created:", newRequest);
+      setActiveRequest(newRequest);
 
       setIsChatOpen(true);
     } catch (error) {
@@ -59,7 +111,10 @@ function HomePage() {
     return (
       <ChatScreen
         currentUserId={currentUserId}
-        onBack={() => setIsChatOpen(false)}
+        onBack={() => {
+          setCurrentUserId("u2");
+          setIsChatOpen(false);
+        }}
       />
     );
   }
@@ -147,17 +202,31 @@ function HomePage() {
           Tap once. Staff or a trusted woman nearby will quietly come to you.
         </p>
 
-        <div className="ring-outer">
-          <div className="ring-inner">
-            <button
-              className="help-button"
-              onClick={handleRequestHelp}
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? "Sending..." : "Request Help"}
-            </button>
+        {isLoadingRequest ? (
+          <p role="status">Checking your request...</p>
+        ) : activeRequest ? (
+          <div>
+            <p role="status">
+              {activeRequest.status === "assigned"
+                ? "A Guardian has accepted your request."
+                : "Waiting for a Guardian..."}
+            </p>
+
+            <button onClick={() => setIsChatOpen(true)}>Return to chat</button>
           </div>
-        </div>
+        ) : (
+          <div className="ring-outer">
+            <div className="ring-inner">
+              <button
+                className="help-button"
+                onClick={handleRequestHelp}
+                disabled={isSubmitting || Boolean(requestError)}
+              >
+                {isSubmitting ? "Sending..." : "Request Help"}
+              </button>
+            </div>
+          </div>
+        )}
         {requestError && <p role="alert">{requestError}</p>}
 
         <small>🔒 Only venue staff see your request</small>
