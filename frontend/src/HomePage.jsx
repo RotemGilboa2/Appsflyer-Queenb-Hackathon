@@ -22,6 +22,7 @@ function HomePage() {
   const [isLoadingRequest, setIsLoadingRequest] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
   const [requesterId, setRequesterId] = useState(null);
+  const [guardianChatId, setGuardianChatId] = useState(null);
   const locations = [
     "Luna Bar",
     "Moon Club",
@@ -97,9 +98,15 @@ function HomePage() {
     };
   }, [isChatOpen, isHelpOpen, isLoginOpen, retryCount]);
   function handleRequestHelp() {
-    if (!requesterId || isLoadingRequest || requestError) return;
+    // Never block the red button: if anonymous sign-in failed, use a local guest id
+    let uid = requesterId;
+    if (!uid) {
+      uid = localStorage.getItem("guestId") ?? `guest-${crypto.randomUUID()}`;
+      localStorage.setItem("guestId", uid);
+      setRequesterId(uid);
+    }
 
-    setCurrentUserId(requesterId);
+    setCurrentUserId(uid);
     setIsChatOpen(true);
   }
 
@@ -110,8 +117,13 @@ function HomePage() {
         chatId={
           currentUserId === requesterId
             ? (activeRequest?.chat_id ?? null)
-            : undefined
+            : guardianChatId
         }
+        requestId={activeRequest?.id}
+        onResolved={() => {
+          setActiveRequest(null);
+          setIsChatOpen(false);
+        }}
         onRequestCreated={setActiveRequest}
         onBack={() => setIsChatOpen(false)}
       />
@@ -121,7 +133,8 @@ function HomePage() {
     return (
       <HelpRequest
         onBack={() => setIsHelpOpen(false)}
-        onOpenChat={() => {
+        onOpenChat={(chatId) => {
+          setGuardianChatId(chatId);
           setCurrentUserId("u1");
           setIsChatOpen(true);
         }}
@@ -238,9 +251,7 @@ function HomePage() {
           Tap once. Staff or a trusted woman nearby will quietly come to you.
         </p>
 
-        {isLoadingRequest ? (
-          <p role="status">Checking your request...</p>
-        ) : activeRequest ? (
+        {activeRequest ? (
           <div>
             <p role="status">
               {activeRequest.status === "in_progress"
@@ -262,9 +273,6 @@ function HomePage() {
               <button
                 className="help-button"
                 onClick={handleRequestHelp}
-                disabled={
-                  !requesterId || isLoadingRequest || Boolean(requestError)
-                }
               >
                 Request Help
               </button>
