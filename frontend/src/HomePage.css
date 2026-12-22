@@ -333,3 +333,30 @@ body {
     min-height: 44px;
   }
 }
+.home .home-action-button {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 20px;
+  background: #ede9f6;
+  color: #3b2d5c;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.home .home-action-button:hover:not(:disabled) {
+  background: #d9cff0;
+}
+
+.home .home-action-button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+
+.home .home-action-button:disabled,
+.home .help-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

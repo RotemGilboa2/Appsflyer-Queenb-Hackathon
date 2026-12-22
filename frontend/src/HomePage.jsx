@@ -214,7 +214,13 @@ function HomePage() {
                 : "Waiting for a Guardian..."}
             </p>
 
-            <button onClick={() => setIsChatOpen(true)}>Return to chat</button>
+            <button
+              type="button"
+              className="home-action-button"
+              onClick={() => setIsChatOpen(true)}
+            >
+              Return to chat
+            </button>
           </div>
         ) : (
           <div className="ring-outer">
@@ -235,6 +241,7 @@ function HomePage() {
 
             <button
               type="button"
+              className="home-action-button"
               onClick={() => setRetryCount((previous) => previous + 1)}
               disabled={isLoadingRequest || isSubmitting}
             >
