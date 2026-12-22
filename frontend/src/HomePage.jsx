@@ -4,9 +4,11 @@ import ChatScreen from "./screens/ChatScreen.jsx";
 import HelpRequest from "./HelpRequest.jsx";
 import LogIn from "./LogIn.jsx";
 import { getCurrentUser, signOut } from "./services/authService.js";
+import { getAnonymousUid } from "./services/requesterAuthService.js";
+import { API_URL } from "./services/apiService.js";
 function HomePage() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
-const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
+  const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
   const [userName, setUserName] = useState(() => getCurrentUser()?.name ?? "");
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -14,11 +16,12 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
   const [isLocationOpen, setIsLocationOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [currentUserId, setCurrentUserId] = useState("u2");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [requestError, setRequestError] = useState("");
   const [activeRequest, setActiveRequest] = useState(null);
   const [isLoadingRequest, setIsLoadingRequest] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
+  const [requesterId, setRequesterId] = useState(null);
   const locations = [
     "Luna Bar",
     "Moon Club",
@@ -34,44 +37,50 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
     place.toLowerCase().includes(search.trim().toLowerCase()),
   );
   useEffect(() => {
-    if (isChatOpen || isHelpOpen) return;
+    if (isChatOpen || isHelpOpen || isLoginOpen) return;
 
     const controller = new AbortController();
+    let pollTimer;
 
-    async function loadActiveRequest() {
-      setIsLoadingRequest(true);
-      setRequestError("");
+    async function loadActiveRequest(isInitial = true) {
+      if (isInitial) {
+        setIsLoadingRequest(true);
+        setRequestError("");
+      }
 
       try {
-        const response = await fetch("http://localhost:8000/help-requests", {
-          signal: controller.signal,
-        });
+        const uid = await getAnonymousUid();
+
+        if (controller.signal.aborted) return;
+
+        setRequesterId(uid);
+
+        const response = await fetch(
+          `${API_URL}/help-requests/active?user_id=${encodeURIComponent(uid)}`,
+          { signal: controller.signal },
+        );
 
         if (!response.ok) {
           throw new Error("Failed to load active request");
         }
 
-        const requests = await response.json();
+        const data = await response.json();
 
-        if (!Array.isArray(requests)) {
-          throw new Error("Invalid help requests response");
+        const request = data.request === null ? null : data;
+
+        if (controller.signal.aborted) return;
+
+        setActiveRequest(request);
+
+        if (request?.status === "new") {
+          pollTimer = setTimeout(() => loadActiveRequest(false), 4000);
         }
-
-        const request = requests
-          .filter(
-            (item) =>
-              item.user_id === currentUserId &&
-              (item.status === "open" || item.status === "assigned"),
-          )
-          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-
-        setActiveRequest(request ?? null);
       } catch (error) {
         if (controller.signal.aborted) return;
 
-        console.error("Error loading active request:", error);
+        console.error(error);
         setRequestError(
-          "Could not check your active request. Please refresh to try again.",
+          "Could not check your active request. Please try again.",
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -82,50 +91,32 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
 
     loadActiveRequest();
 
-    return () => controller.abort();
-  }, [currentUserId, isChatOpen, isHelpOpen, retryCount]);
-  async function handleRequestHelp() {
-    if (isSubmitting || isLoadingRequest || activeRequest || requestError)
-      return;
+    return () => {
+      controller.abort();
+      clearTimeout(pollTimer);
+    };
+  }, [isChatOpen, isHelpOpen, isLoginOpen, retryCount]);
+  function handleRequestHelp() {
+    if (!requesterId || isLoadingRequest || requestError) return;
 
-    setIsSubmitting(true);
-    setRequestError("");
-
-    try {
-      const response = await fetch("http://localhost:8000/help-requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: currentUserId }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to create help request");
-      }
-
-      const newRequest = await response.json();
-      setActiveRequest(newRequest);
-
-      setIsChatOpen(true);
-    } catch (error) {
-      console.error("Error creating help request:", error);
-      setRequestError("Could not check your active request. Please try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
+    setCurrentUserId(requesterId);
+    setIsChatOpen(true);
   }
 
   if (isChatOpen) {
     return (
       <ChatScreen
         currentUserId={currentUserId}
-        onBack={() => {
-          setCurrentUserId("u2");
-          setIsChatOpen(false);
-        }}
+        chatId={
+          currentUserId === requesterId
+            ? (activeRequest?.chat_id ?? null)
+            : undefined
+        }
+        onRequestCreated={setActiveRequest}
+        onBack={() => setIsChatOpen(false)}
       />
     );
   }
-
   if (isHelpOpen) {
     return (
       <HelpRequest
@@ -149,43 +140,38 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
       />
     );
   }
-  
 
   return (
     <main className="home">
+      <header className="top">
+        <div className="brand">
+          <div className="logo">
+            <span className="logo-icon">◎</span>
+            Safe Night
+          </div>
+          <span className="tagline">Woman For Woman</span>
+        </div>
 
-<header className="top">
-  <div className="brand">
-    <div className="logo">
-      <span className="logo-icon">◎</span>
-      Safe Night
-    </div>
-    <span className="tagline">Woman For Woman</span>
-  </div>
-
-  {isLoggedIn ? (
-    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-      <span className="welcome">Hi {userName}</span>
-      <button
-        className="login-button"
-        onClick={() => {
-          signOut();
-          setIsLoggedIn(false);
-          setUserName("");
-        }}
-      >
-        Sign Out
-      </button>
-    </div>
-  ) : (
-    <button
-      className="login-button"
-      onClick={() => setIsLoginOpen(true)}
-    >
-      Login
-    </button>
-  )}
-</header>
+        {isLoggedIn ? (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span className="welcome">Hi {userName}</span>
+            <button
+              className="login-button"
+              onClick={() => {
+                signOut();
+                setIsLoggedIn(false);
+                setUserName("");
+              }}
+            >
+              Sign Out
+            </button>
+          </div>
+        ) : (
+          <button className="login-button" onClick={() => setIsLoginOpen(true)}>
+            Login
+          </button>
+        )}
+      </header>
 
       <section className="location">
         <span className="pin">📍</span>
@@ -237,7 +223,12 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
         </div>
       )}
 
-      <button className="requests-button" onClick={() => (isLoggedIn ? setIsHelpOpen(true) : setIsLoginOpen(true))}>
+      <button
+        className="requests-button"
+        onClick={() =>
+          isLoggedIn ? setIsHelpOpen(true) : setIsLoginOpen(true)
+        }
+      >
         Provide Help
       </button>
 
@@ -252,7 +243,7 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
         ) : activeRequest ? (
           <div>
             <p role="status">
-              {activeRequest.status === "assigned"
+              {activeRequest.status === "in_progress"
                 ? "A Guardian has accepted your request."
                 : "Waiting for a Guardian..."}
             </p>
@@ -260,7 +251,7 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
             <button
               type="button"
               className="home-action-button"
-              onClick={() => setIsChatOpen(true)}
+              onClick={handleRequestHelp}
             >
               Return to chat
             </button>
@@ -271,9 +262,11 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
               <button
                 className="help-button"
                 onClick={handleRequestHelp}
-                disabled={isSubmitting || Boolean(requestError)}
+                disabled={
+                  !requesterId || isLoadingRequest || Boolean(requestError)
+                }
               >
-                {isSubmitting ? "Sending..." : "Request Help"}
+                Request Help
               </button>
             </div>
           </div>
@@ -286,7 +279,7 @@ const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
               type="button"
               className="home-action-button"
               onClick={() => setRetryCount((previous) => previous + 1)}
-              disabled={isLoadingRequest || isSubmitting}
+              disabled={isLoadingRequest}
             >
               Try again
             </button>
