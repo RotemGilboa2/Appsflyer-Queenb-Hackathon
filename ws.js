@@ -82,7 +82,10 @@ function setupWebSocket(server) {
                   (a.sent_at || "").localeCompare(b.sent_at || ""),
                 );
 
-              const botText = await generateBotReply(history);
+              const botText = await generateBotReply(
+                messageData.content,
+                history,
+              );
 
               const botMessageData = {
                 chat_id: data.chat_id,
