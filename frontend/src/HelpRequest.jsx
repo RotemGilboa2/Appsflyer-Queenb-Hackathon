@@ -1,45 +1,42 @@
 import { useState, useEffect } from "react";
 import "./HelpRequest.css";
-
-// User: { id, name, role }
-const DEFAULT_USER = {
-  id: "u1",
-  name: "Avital",
-  role: "guardian",
-};
-
-// Help Requests: { id, user_id, status, assigned_guardian_id, created_at }
-const INITIAL_HELP_REQUESTS = [
-  {
-    id: "hr1",
-    user_id: "u2",
-    status: "open",
-    assigned_guardian_id: null,
-    created_at: "2026-12-17T17:09:00",
-  },
-  {
-    id: "hr2",
-    user_id: "u3",
-    status: "assigned",
-    assigned_guardian_id: "u1",
-    created_at: "2026-12-17T17:07:00",
-  },
-];
+import { getCurrentUser } from "./services/authService.js";
+import { getHelpRequests, takeHelpRequest } from "./services/apiService.js";
 
 function HelpRequest({ onBack, onOpenChat }) {
-  const [helpRequests, setHelpRequests] = useState(INITIAL_HELP_REQUESTS);
+  const user = getCurrentUser();
+  const isGuardian = user?.role === "guardian";
+  const [helpRequests, setHelpRequests] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [takingId, setTakingId] = useState(null);
 
-    useEffect(() => {
-    fetch("http://localhost:8000/help-requests")
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setHelpRequests(data);
-        }
-      })
-      .catch((err) => console.error("Error loading help requests:", err));
-  }, []);
+  // Load now, then refresh every 5 seconds
+  useEffect(() => {
+    if (!isGuardian) return;
+    let isActive = true;
 
+    async function load() {
+      try {
+        const data = await getHelpRequests();
+        if (!isActive) return;
+        setHelpRequests(data);
+        setError("");
+      } catch (err) {
+        console.error("Error loading help requests:", err);
+        if (isActive) setError("Could not load requests. Is the server running?");
+      } finally {
+        if (isActive) setIsLoading(false);
+      }
+    }
+
+    load();
+    const timer = setInterval(load, 5000);
+    return () => {
+      isActive = false;
+      clearInterval(timer);
+    };
+  }, [isGuardian]);
 
   const activeRequests = helpRequests
     .filter((req) => req.status === "open" || req.status === "assigned")
@@ -52,27 +49,26 @@ function HelpRequest({ onBack, onOpenChat }) {
     (req) => req.status === "assigned",
   ).length;
 
-  function handleTakeRequest(requestId) {
-    setHelpRequests((prev) =>
-      prev.map((req) =>
-        req.id === requestId
-          ? {
-              ...req,
-              status: "assigned",
-              assigned_guardian_id: DEFAULT_USER.id,
-            }
-          : req,
-      ),
-    );
+  async function handleTakeRequest(requestId) {
+    setTakingId(requestId);
+    try {
+      await takeHelpRequest(requestId, user.id);
+      onOpenChat(requestId);
+    } catch (err) {
+      console.error("Error taking help request:", err);
+      setError("Could not take this request. Please try again.");
+      setTakingId(null);
+    }
+  }
 
-    fetch(`http://localhost:8000/help-requests/${requestId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        status: "assigned",
-        assigned_guardian_id: DEFAULT_USER.id,
-      }),
-    }).catch((err) => console.error("Error updating help request:", err));
+  if (!isGuardian) {
+    return (
+      <div className="login-required">
+        <h2>Guardians only</h2>
+        <p>Please sign in to see help requests.</p>
+        <button onClick={onBack}>Back</button>
+      </div>
+    );
   }
 
   return (
@@ -103,7 +99,10 @@ function HelpRequest({ onBack, onOpenChat }) {
       </section>
 
       <section className="requests-list">
-        {activeRequests.length === 0 ? (
+        {error && <p className="empty-state">{error}</p>}
+        {isLoading ? (
+          <p className="empty-state">Loading requests...</p>
+        ) : activeRequests.length === 0 ? (
           <p className="empty-state">No open help requests right now.</p>
         ) : (
           activeRequests.map((req) => {
@@ -140,15 +139,12 @@ function HelpRequest({ onBack, onOpenChat }) {
                 <button
                   type="button"
                   className={`action-btn ${isNew ? "btn-new" : "btn-progress"}`}
-                  onClick={() => {
-                    if (isNew) {
-                      handleTakeRequest(req.id);
-                    }
-                    onOpenChat();
-                  }}
-
+                  disabled={takingId !== null}
+                  onClick={() =>
+                    isNew ? handleTakeRequest(req.id) : onOpenChat(req.id)
+                  }
                 >
-                  {isNew ? "Reply privately" : "Open chat"}
+                  {takingId === req.id ? "Opening..." : isNew ? "Reply privately" : "Open chat"}
                 </button>
               </article>
             );

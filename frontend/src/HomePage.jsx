@@ -2,11 +2,12 @@ import { useState } from "react";
 import "./HomePage.css";
 import ChatScreen from "./screens/ChatScreen.jsx";
 import HelpRequest from "./HelpRequest.jsx";
-import LogIn from "./LogIn.jsx"; 
+import LogIn from "./LogIn.jsx";
+import { getCurrentUser, signOut } from "./services/authService.js";
 function HomePage() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
-const [isLoggedIn, setIsLoggedIn] = useState(false);
-const [userName, setUserName] = useState("");
+const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
+  const [userName, setUserName] = useState(() => getCurrentUser()?.name ?? "");
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [location, setLocation] = useState("Luna Bar");
@@ -57,14 +58,22 @@ const [userName, setUserName] = useState("");
         onBack={() => setIsHelpOpen(false)}
         onOpenChat={() => {
           setCurrentUserId("u1");
-          setIsHelpOpen(false);
           setIsChatOpen(true);
         }}
       />
     );
   }
-  if(isLoginOpen){
-    return <LogIn onBack={()=> setIsLoginOpen(false)} />;
+  if (isLoginOpen) {
+    return (
+      <LogIn
+        onBack={() => setIsLoginOpen(false)}
+        onLoginSuccess={(user) => {
+          setUserName(user.name);
+          setIsLoggedIn(true);
+          setIsLoginOpen(false);
+        }}
+      />
+    );
   }
   
 
@@ -81,7 +90,19 @@ const [userName, setUserName] = useState("");
   </div>
 
   {isLoggedIn ? (
-    <span className="welcome">Hi Avital </span>
+    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <span className="welcome">Hi {userName}</span>
+      <button
+        className="login-button"
+        onClick={() => {
+          signOut();
+          setIsLoggedIn(false);
+          setUserName("");
+        }}
+      >
+        Sign Out
+      </button>
+    </div>
   ) : (
     <button
       className="login-button"
@@ -142,7 +163,7 @@ const [userName, setUserName] = useState("");
         </div>
       )}
 
-      <button className="requests-button" onClick={() => setIsHelpOpen(true)}>
+      <button className="requests-button" onClick={() => (isLoggedIn ? setIsHelpOpen(true) : setIsLoginOpen(true))}>
         Provide Help
       </button>
 
