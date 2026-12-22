@@ -1,13 +1,18 @@
 import "./ChatScreen.css";
 import { useRef, useState, useEffect } from "react";
+import { getMessages, WS_URL } from "../services/apiService.js";
 
-const CHAT_ID = "c101";
-
-
-function ChatScreen({ onBack, currentUserId = "u2" }) {
+function ChatScreen({ onBack, currentUserId = "u2", chatId: CHAT_ID = "c101" }) { 
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const messageEndRef = useRef(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isConnected, setIsConnected] = useState(false);
+  const [error, setError] = useState("");
+  const isGuardian = currentUserId === "u1";
+  const quickReplies = isGuardian
+    ? ["I'm on my way", "Where are you?", "You're not alone"]
+    : ["By the main door", "Near the café", "Please come quickly"];
 
   const wsRef = useRef(null);
 
@@ -45,47 +50,76 @@ function ChatScreen({ onBack, currentUserId = "u2" }) {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-    useEffect(() => {
-    fetch(`http://localhost:8000/chats/${CHAT_ID}/messages`)
-      .then((res) => res.json())
-      .then((data) => {
-        const formatted = data.map((msg) => ({
-          id: msg.id || crypto.randomUUID(),
-          content: msg.content || msg.text,
-          type: msg.sender_id === currentUserId ? "sent" : "received",
-          sent_at: formatTime(msg.sent_at),
-        }));
-        setMessages(formatted);
-      })
-      .catch((err) => console.error("Error loading messages:", err));
-  }, [currentUserId]);
-
   useEffect(() => {
-    const ws = new WebSocket("ws://localhost:8000");
-    wsRef.current = ws;
+    let isActive = true;
+    let retryTimer;
 
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "join_chat", chat_id: CHAT_ID }));
-    };
-
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      const newMsg = {
-        id: data.id || crypto.randomUUID(),
-        content: data.content || data.text,
-        type: data.sender_id === currentUserId ? "sent" : "received",
-        sent_at: formatTime(data.sent_at),
+    function toView(msg) {
+      const isBot = msg.is_ai || msg.sender_id === "bot";
+      return {
+        id: msg.id,
+        content: msg.content,
+        type: isBot ? "bot" : msg.sender_id === currentUserId ? "sent" : "received",
+        sent_at: formatTime(msg.sent_at),
       };
-      setMessages((prev) => [...prev, newMsg]);
-    };
+    }
 
-    ws.onerror = (err) => console.error("WebSocket error:", err);
+    // Adds messages without showing the same id twice
+    function merge(list) {
+      setMessages((prev) => {
+        const byId = new Map(prev.map((m) => [m.id, m]));
+        list.forEach((m) => byId.set(m.id, toView(m)));
+        return [...byId.values()];
+      });
+    }
+
+    async function loadHistory() {
+      try {
+        const history = await getMessages(CHAT_ID);
+        if (!isActive) return;
+        merge(history);
+        setError("");
+      } catch (err) {
+        console.error("Error loading messages:", err);
+        if (isActive) setError("Could not load messages");
+      } finally {
+        if (isActive) setIsLoading(false);
+      }
+    }
+
+    function connect() {
+      const ws = new WebSocket(WS_URL);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: "join_chat", chat_id: CHAT_ID }));
+        setIsConnected(true);
+        loadHistory(); // also fills gaps after a reconnect
+      };
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === "new_message") merge([data]);
+      };
+
+      ws.onerror = (err) => console.error("WebSocket error:", err);
+
+      ws.onclose = () => {
+        if (!isActive) return;
+        setIsConnected(false);
+        setIsLoading(false);
+        retryTimer = setTimeout(connect, 2000);
+      };
+    }
+
+    connect();
 
     return () => {
-      ws.close();
+      isActive = false;
+      clearTimeout(retryTimer);
+      wsRef.current?.close();
     };
-  }, [currentUserId]);
-
+  }, [currentUserId, CHAT_ID]);
 
   return (
     <div className="chat-container">
@@ -97,13 +131,17 @@ function ChatScreen({ onBack, currentUserId = "u2" }) {
 
         <div className="chat-title">
           <h1>Private Chat </h1>
-          <small>Lena Staff</small>
+          <small>{isGuardian ? "Guest" : "Lena Staff"}</small>
         </div>
       </header>
 
       <main className="chat-messages">
+        {!isConnected && !isLoading && <p className="chat-status">Reconnecting...</p>}
+        {isLoading && <p className="chat-status">Loading messages...</p>}
+        {error && <p className="chat-status">{error}</p>}
         {messages.map((msg) => (
           <div key={msg.id} className={`message ${msg.type}`}>
+            {msg.type === "bot" && <strong className="bot-name">🤖 Safe Night Bot</strong>}
             {msg.content}
             <span className="message-time">{msg.sent_at}</span>
           </div>
@@ -111,24 +149,11 @@ function ChatScreen({ onBack, currentUserId = "u2" }) {
         <div ref={messageEndRef} />
       </main>
       <div className="quick-replies">
-        <button
-          className="quick-reply"
-          onClick={() => sendMessage("By the main door")}
-        >
-          By the main door
-        </button>
-        <button
-          className="quick-reply"
-          onClick={() => sendMessage("Near the café")}
-        >
-          Near the café
-        </button>
-        <button
-          className="quick-reply"
-          onClick={() => sendMessage("Please come quickly")}
-        >
-          Please come quickly
-        </button>
+        {quickReplies.map((text) => (
+          <button key={text} className="quick-reply" onClick={() => sendMessage(text)}>
+            {text}
+          </button>
+        ))}
       </div>
 
       <footer className="chat-input">
