@@ -1,44 +1,91 @@
 import "./ChatScreen.css";
 import { useRef, useState, useEffect } from "react";
 
-function ChatScreen({ onBack }) {
+const CHAT_ID = "c101";
+
+
+function ChatScreen({ onBack, currentUserId = "u2" }) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const messageEndRef = useRef(null);
-  function sendMessage(text) {
+
+  const wsRef = useRef(null);
+
+  function formatTime(isoOrDate) {
+  if (!isoOrDate) return "";
+  const date = new Date(isoOrDate);
+  if (isNaN(date.getTime())) return isoOrDate;
+  return date.toLocaleTimeString("he-IL", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+
+    function sendMessage(text) {
     if (text.trim() === "") return;
-    const newMessage = {
-      id: crypto.randomUUID(),
-      content: text,
-      type: "sent",
-      sent_at: new Date().toLocaleTimeString("he-IL", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      }),
-    };
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      console.error("WebSocket is not connected yet");
+      return;
+    }
 
-    setMessages((prev) => [...prev, newMessage]);
+    wsRef.current.send(
+      JSON.stringify({
+        type: "send_message",
+        chat_id: CHAT_ID,
+        sender_id: currentUserId,
+        content: text,
+      })
+    );
     setMessage("");
-    setTimeout(() => {
-      const receivedMessage = {
-        id: crypto.randomUUID(),
-        content: "This is an automated demo reply.",
-        type: "received",
-        sent_at: new Date().toLocaleTimeString("he-IL", {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        }),
-      };
-
-      setMessages((prev) => [...prev, receivedMessage]);
-    }, 1000);
   }
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+    useEffect(() => {
+    fetch(`http://localhost:8000/chats/${CHAT_ID}/messages`)
+      .then((res) => res.json())
+      .then((data) => {
+        const formatted = data.map((msg) => ({
+          id: msg.id || crypto.randomUUID(),
+          content: msg.content || msg.text,
+          type: msg.sender_id === currentUserId ? "sent" : "received",
+          sent_at: formatTime(msg.sent_at),
+        }));
+        setMessages(formatted);
+      })
+      .catch((err) => console.error("Error loading messages:", err));
+  }, [currentUserId]);
+
+  useEffect(() => {
+    const ws = new WebSocket("ws://localhost:8000");
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "join_chat", chat_id: CHAT_ID }));
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      const newMsg = {
+        id: data.id || crypto.randomUUID(),
+        content: data.content || data.text,
+        type: data.sender_id === currentUserId ? "sent" : "received",
+        sent_at: formatTime(data.sent_at),
+      };
+      setMessages((prev) => [...prev, newMsg]);
+    };
+
+    ws.onerror = (err) => console.error("WebSocket error:", err);
+
+    return () => {
+      ws.close();
+    };
+  }, [currentUserId]);
+
 
   return (
     <div className="chat-container">

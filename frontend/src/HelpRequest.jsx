@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./HelpRequest.css";
 
 // User: { id, name, role }
@@ -26,8 +26,20 @@ const INITIAL_HELP_REQUESTS = [
   },
 ];
 
-function HelpRequest({ onBack }) {
+function HelpRequest({ onBack, onOpenChat }) {
   const [helpRequests, setHelpRequests] = useState(INITIAL_HELP_REQUESTS);
+
+    useEffect(() => {
+    fetch("http://localhost:8000/help-requests")
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setHelpRequests(data);
+        }
+      })
+      .catch((err) => console.error("Error loading help requests:", err));
+  }, []);
+
 
   const activeRequests = helpRequests
     .filter((req) => req.status === "open" || req.status === "assigned")
@@ -52,6 +64,15 @@ function HelpRequest({ onBack }) {
           : req,
       ),
     );
+
+    fetch(`http://localhost:8000/help-requests/${requestId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "assigned",
+        assigned_guardian_id: DEFAULT_USER.id,
+      }),
+    }).catch((err) => console.error("Error updating help request:", err));
   }
 
   return (
@@ -87,9 +108,14 @@ function HelpRequest({ onBack }) {
         ) : (
           activeRequests.map((req) => {
             const isNew = req.status === "open";
-            const displayTime = req.created_at.includes("T")
-              ? req.created_at.slice(11, 16)
-              : req.created_at;
+            const displayTime = req.created_at
+              ? new Date(req.created_at).toLocaleTimeString("he-IL", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+              })
+              : "";
+
 
             return (
               <article
@@ -118,8 +144,9 @@ function HelpRequest({ onBack }) {
                     if (isNew) {
                       handleTakeRequest(req.id);
                     }
-                    // בהמשך: כאן פותחים את הצ'אט של הבקשה
+                    onOpenChat();
                   }}
+
                 >
                   {isNew ? "Reply privately" : "Open chat"}
                 </button>
