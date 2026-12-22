@@ -1,53 +1,144 @@
 const express = require("express");
 const router = express.Router();
-const { chats, helpRequests, getMessagesByChat } = require("./data");
+const { db } = require("./firebase");
 
-router.get("/chats", (req, res) => {
-  res.json(chats);
-});
 
-router.get("/chats/:id/messages", (req, res) => {
-  const chatId = req.params.id;
-  const chatMessages = getMessagesByChat(chatId);
-  res.json(chatMessages);
-});
-
-router.post("/help-requests", (req, res) => {
-  const user_id = req.body?.user_id;
-  if (!user_id) {
-    return res.status(400).json({ error: "user_id is required" });
+router.get("/chats", async (req, res) => {
+  try {
+    const snapshot = await db.collection("chats").get();
+    const chats = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    res.json(chats);
+  } catch (err) {
+    console.error("GET /chats error:", err);
+    res.status(500).json({ error: "Failed to fetch chats" });
   }
-  const newRequest = {
-    id: "hr" + (helpRequests.length + 1),
-    user_id,
-    status: "open",
-    created_at: new Date().toISOString()
-  };
-  helpRequests.push(newRequest);
-  res.status(201).json(newRequest);
 });
 
-router.get("/help-requests", (req, res) => {
-  res.json(helpRequests);
+router.get("/chats/:id/messages", async (req, res) => {
+  try {
+    const chatId = req.params.id;
+    const snapshot = await db
+      .collection("messages")
+      .where("chat_id", "==", chatId)
+      .orderBy("sent_at", "asc")
+      .get();
+
+    const chatMessages = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    res.json(chatMessages);
+  } catch (err) {
+    console.error("GET /chats/:id/messages error:", err);
+    res.status(500).json({ error: "Failed to fetch messages" });
+  }
 });
 
-router.patch("/help-requests/:id", (req, res) => {
-  const requestId = req.params.id;
-  const request = helpRequests.find((r) => r.id === requestId);
+router.get("/help-requests/active", async (req, res) => {
+  try {
+    const user_id = req.query.user_id;
+    if (!user_id) {
+      return res.status(400).json({ error: "user_id is required" });
+    }
 
-  if (!request) {
-    return res.status(404).json({ error: "Help request not found" });
-  }
+    const snapshot = await db
+      .collection("help_requests")
+      .where("user_id", "==", user_id)
+      .where("status", "in", ["new", "in_progress"])
+      .limit(1)
+      .get();
 
-  if (req.body?.status) {
-    request.status = req.body.status;
-  }
-  if (req.body?.assigned_guardian_id !== undefined) {
-    request.assigned_guardian_id = req.body.assigned_guardian_id;
-  }
+    if (snapshot.empty) {
+      return res.json({ request: null });
+    }
 
-  res.json(request);
+    const doc = snapshot.docs[0];
+    res.json({ id: doc.id, ...doc.data() });
+  } catch (err) {
+    console.error("GET /help-requests/active error:", err);
+    res.status(500).json({ error: "Failed to fetch active help request" });
+  }
 });
 
+router.post("/help-requests", async (req, res) => {
+  try {
+    const { user_id, topic = "" } = req.body || {};
+    if (!user_id) {
+      return res.status(400).json({ error: "user_id is required" });
+    }
+
+    const existingSnap = await db
+      .collection("help_requests")
+      .where("user_id", "==", user_id)
+      .where("status", "in", ["new", "in_progress"])
+      .limit(1)
+      .get();
+
+    if (!existingSnap.empty) {
+      const existingDoc = existingSnap.docs[0];
+      return res.status(200).json({ id: existingDoc.id, ...existingDoc.data() });
+    }
+
+    const now = new Date().toISOString();
+
+    const chatRef = await db.collection("chats").add({
+      requester_id: user_id,
+      guardian_id: null,
+      created_at: now,
+    });
+
+    const newRequestData = {
+      user_id,
+      chat_id: chatRef.id,
+      status: "new",
+      topic,
+      guardian_id: null,
+      created_at: now,
+    };
+
+    const reqRef = await db.collection("help_requests").add(newRequestData);
+    res.status(201).json({ id: reqRef.id, ...newRequestData });
+  } catch (err) {
+    console.error("POST /help-requests error:", err);
+    res.status(500).json({ error: "Failed to create help request" });
+  }
+});
+
+router.get("/help-requests", async (req, res) => {
+  try {
+    const snapshot = await db
+      .collection("help_requests")
+      .orderBy("created_at", "desc")
+      .get();
+
+    const requests = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    res.json(requests);
+  } catch (err) {
+    console.error("GET /help-requests error:", err);
+    res.status(500).json({ error: "Failed to fetch help requests" });
+  }
+});
+
+router.patch("/help-requests/:id", async (req, res) => {
+  try {
+    const requestId = req.params.id;
+    const reqRef = db.collection("help_requests").doc(requestId);
+    const doc = await reqRef.get();
+
+    if (!doc.exists) {
+      return res.status(404).json({ error: "Help request not found" });
+    }
+
+    const updates = {};
+    if (req.body?.status) updates.status = req.body.status;
+    if (req.body?.guardian_id !== undefined) {
+      updates.guardian_id = req.body.guardian_id;
+    }
+
+    await reqRef.update(updates);
+    const updatedDoc = await reqRef.get();
+    res.json({ id: updatedDoc.id, ...updatedDoc.data() });
+  } catch (err) {
+    console.error("PATCH /help-requests/:id error:", err);
+    res.status(500).json({ error: "Failed to update help request" });
+  }
+});
 
 module.exports = router;
