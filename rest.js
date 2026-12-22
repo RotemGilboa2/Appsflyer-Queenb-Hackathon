@@ -1,7 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { db } = require("./firebase");
-
+const { generateTopicTitle, summarizeConversation } = require("./bot");
+const { broadcastToChat } = require("./ws");
 
 router.get("/chats", async (req, res) => {
   try {
@@ -20,10 +21,14 @@ router.get("/chats/:id/messages", async (req, res) => {
     const snapshot = await db
       .collection("messages")
       .where("chat_id", "==", chatId)
-      .orderBy("sent_at", "asc")
       .get();
 
-    const chatMessages = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const chatMessages = snapshot.docs
+      .map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }))
+      .sort((a, b) => (a.sent_at || "").localeCompare(b.sent_at || ""));
     res.json(chatMessages);
   } catch (err) {
     console.error("GET /chats/:id/messages error:", err);
@@ -73,7 +78,9 @@ router.post("/help-requests", async (req, res) => {
 
     if (!existingSnap.empty) {
       const existingDoc = existingSnap.docs[0];
-      return res.status(200).json({ id: existingDoc.id, ...existingDoc.data() });
+      return res
+        .status(200)
+        .json({ id: existingDoc.id, ...existingDoc.data() });
     }
 
     const now = new Date().toISOString();
@@ -88,7 +95,7 @@ router.post("/help-requests", async (req, res) => {
       user_id,
       chat_id: chatRef.id,
       status: "new",
-      topic,
+      topic: topic.trim() || generateTopicTitle(req.body?.first_message || ""),
       guardian_id: null,
       created_at: now,
     };
@@ -108,7 +115,10 @@ router.get("/help-requests", async (req, res) => {
       .orderBy("created_at", "desc")
       .get();
 
-    const requests = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const requests = snapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    }));
     res.json(requests);
   } catch (err) {
     console.error("GET /help-requests error:", err);
@@ -134,6 +144,41 @@ router.patch("/help-requests/:id", async (req, res) => {
 
     await reqRef.update(updates);
     const updatedDoc = await reqRef.get();
+    const prevStatus = doc.data().status;
+    const nextStatus = updatedDoc.data().status;
+
+    if (prevStatus === "new" && nextStatus === "in_progress") {
+      const chatId = updatedDoc.data().chat_id;
+
+      if (updates.guardian_id && chatId) {
+        await db.collection("chats").doc(chatId).update({
+          guardian_id: updates.guardian_id,
+        });
+      }
+
+      const msgsSnap = await db
+        .collection("messages")
+        .where("chat_id", "==", chatId)
+        .get();
+
+      const history = msgsSnap.docs
+        .map((m) => m.data())
+        .sort((a, b) => (a.sent_at || "").localeCompare(b.sent_at || ""));
+
+      const summaryText = await summarizeConversation(history);
+
+      const summaryMsgData = {
+        chat_id: chatId,
+        sender_id: "bot",
+        is_ai: true,
+        is_summary: true,
+        content: summaryText,
+        sent_at: new Date().toISOString(),
+      };
+
+      const summaryDocRef = await db.collection("messages").add(summaryMsgData);
+      broadcastToChat(chatId, { id: summaryDocRef.id, ...summaryMsgData });
+    }
     res.json({ id: updatedDoc.id, ...updatedDoc.data() });
   } catch (err) {
     console.error("PATCH /help-requests/:id error:", err);

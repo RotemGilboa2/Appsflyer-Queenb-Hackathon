@@ -1,9 +1,27 @@
 const WebSocket = require("ws");
 const { db } = require("./firebase");
+const { generateBotReply } = require("./bot");
+
+const rooms = new Map();
+
+function broadcastToChat(chatId, messageObj) {
+  const roomClients = rooms.get(chatId);
+  if (!roomClients) return;
+
+  const payload = JSON.stringify({
+    type: "new_message",
+    ...messageObj,
+  });
+
+  for (const client of roomClients) {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(payload);
+    }
+  }
+}
 
 function setupWebSocket(server) {
   const wss = new WebSocket.Server({ server });
-  const rooms = new Map();
 
   wss.on("connection", (ws) => {
     let currentChatId = null;
@@ -42,17 +60,45 @@ function setupWebSocket(server) {
           const docRef = await db.collection("messages").add(messageData);
           const savedMsg = { id: docRef.id, ...messageData };
 
-          const payload = JSON.stringify({
-            type: "new_message",
-            ...savedMsg,
-          });
+          broadcastToChat(data.chat_id, savedMsg);
 
-          const roomClients = rooms.get(data.chat_id);
-          if (roomClients) {
-            for (const client of roomClients) {
-              if (client.readyState === WebSocket.OPEN) {
-                client.send(payload);
-              }
+          if (data.sender_id !== "bot") {
+            const reqSnap = await db
+              .collection("help_requests")
+              .where("chat_id", "==", data.chat_id)
+              .where("status", "==", "new")
+              .limit(1)
+              .get();
+
+            if (!reqSnap.empty) {
+              const msgsSnap = await db
+                .collection("messages")
+                .where("chat_id", "==", data.chat_id)
+                .get();
+
+              const history = msgsSnap.docs
+                .map((doc) => doc.data())
+                .sort((a, b) =>
+                  (a.sent_at || "").localeCompare(b.sent_at || ""),
+                );
+
+              const botText = await generateBotReply(history);
+
+              const botMessageData = {
+                chat_id: data.chat_id,
+                sender_id: "bot",
+                is_ai: true,
+                content: botText,
+                sent_at: new Date().toISOString(),
+              };
+
+              const botDocRef = await db
+                .collection("messages")
+                .add(botMessageData);
+              broadcastToChat(data.chat_id, {
+                id: botDocRef.id,
+                ...botMessageData,
+              });
             }
           }
         }
@@ -69,4 +115,5 @@ function setupWebSocket(server) {
   });
 }
 
+setupWebSocket.broadcastToChat = broadcastToChat;
 module.exports = setupWebSocket;
