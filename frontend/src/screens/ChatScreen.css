@@ -218,3 +218,20 @@
   box-shadow: none;
   opacity: 1;
 }
+.chat-system-message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+  color: #6a5a8c;
+  font-size: 13px;
+  text-align: center;
+}
+
+.chat-system-message::before,
+.chat-system-message::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: #d8cfea;
+}
