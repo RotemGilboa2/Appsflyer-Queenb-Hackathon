@@ -48,7 +48,9 @@ body {
   border: 1px solid #d8cfea;
   border-radius: 20px;
   padding: 9px 20px;
-  font: 700 14px "Nunito", sans-serif;
+  font:
+    700 14px "Nunito",
+    sans-serif;
 }
 
 /* Login button */
@@ -58,7 +60,9 @@ body {
   border: 1px solid #d8cfea;
   border-radius: 20px;
   padding: 9px 20px;
-  font: 700 14px "Nunito", sans-serif;
+  font:
+    700 14px "Nunito",
+    sans-serif;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -95,7 +99,9 @@ body {
   border: none;
   border-radius: 20px;
   padding: 12px 28px;
-  font: 700 15px "Nunito", sans-serif;
+  font:
+    700 15px "Nunito",
+    sans-serif;
   cursor: pointer;
 }
 
@@ -389,4 +395,61 @@ body {
     font-size: 14px;
     min-height: 44px;
   }
+}
+.active-chat-card {
+  padding: 20px 16px;
+  gap: 14px;
+}
+
+.active-chat-topic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.active-chat-topic span {
+  font-size: 26px;
+  flex-shrink: 0;
+}
+
+.active-chat-topic h2 {
+  margin: 0;
+  font-size: 20px;
+  color: white;
+  overflow-wrap: anywhere;
+}
+
+.active-chat-card .active-chat-status {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.active-chat-card .active-chat-status.new {
+  background: rgba(255, 140, 60, 0.15);
+  color: #ffad75;
+}
+
+.active-chat-card .active-chat-status.in_progress {
+  background: rgba(100, 220, 140, 0.15);
+  color: #a8efbc;
+}
+
+.continue-chat-button {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 20px;
+  background: #ede9f6;
+  color: #3d2c5d;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.continue-chat-button:hover {
+  background: #ddd5ee;
 }

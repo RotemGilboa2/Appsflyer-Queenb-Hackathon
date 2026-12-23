@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./HomePage.css";
 import HelpRequest from "./HelpRequest.jsx";
 import ChatScreen from "./Screens/ChatScreen.jsx";
 import LogIn from "./LogIn.jsx";
 import { getCurrentUser, signOut } from "./services/authService.js";
+import { getActiveHelpRequest } from "./services/apiService.js";
+
 function HomePage() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
@@ -14,6 +16,12 @@ function HomePage() {
   const [isLocationOpen, setIsLocationOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [currentUserId, setCurrentUserId] = useState("u2");
+
+  const [activeRequest, setActiveRequest] = useState(null);
+  const [isLoadingRequest, setIsLoadingRequest] = useState(true);
+  const [requestError, setRequestError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
+
   const [activeChatId, setActiveChatId] = useState(
     () => localStorage.getItem("activeChatId") || null,
   );
@@ -48,6 +56,60 @@ function HomePage() {
         setIsChatOpen(true);
       })
       .catch((err) => console.error("Error creating help request:", err));
+  }
+  useEffect(() => {
+    if (isChatOpen || isHelpOpen || isLoginOpen) return;
+
+    let isActive = true;
+
+    async function loadActiveRequest() {
+      setIsLoadingRequest(true);
+      setRequestError("");
+
+      try {
+        const data = await getActiveHelpRequest("u2");
+
+        if (!isActive) return;
+
+        if (data?.request === null) {
+          setActiveRequest(null);
+          localStorage.removeItem("activeChatId");
+        } else if (
+          data?.id &&
+          data?.chat_id &&
+          data.user_id === "u2" &&
+          ["new", "in_progress"].includes(data.status)
+        ) {
+          setActiveRequest(data);
+          setActiveChatId(data.chat_id);
+        } else {
+          throw new Error("Invalid request response");
+        }
+      } catch (err) {
+        if (!isActive) return;
+
+        console.error("Error loading request:", err);
+        setRequestError("Could not load your request");
+      } finally {
+        if (isActive) {
+          setIsLoadingRequest(false);
+        }
+      }
+    }
+
+    loadActiveRequest();
+
+    return () => {
+      isActive = false;
+    };
+  }, [isChatOpen, isHelpOpen, isLoginOpen, retryCount]);
+
+  function handleContinueChat() {
+    if (!activeRequest?.chat_id) return;
+
+    setCurrentUserId("u2");
+    setActiveChatId(activeRequest.chat_id);
+    setIsChatOpen(true);
   }
 
   if (isChatOpen) {
@@ -176,22 +238,55 @@ function HomePage() {
         Provide Help
       </button>
 
-      <section className="help-card">
-        <h1>Feeling uncomfortable?</h1>
-        <p>
-          Tap once. Staff or a trusted woman nearby will quietly come to you.
-        </p>
-
-        <div className="ring-outer">
-          <div className="ring-inner">
-            <button className="help-button" onClick={handleRequestHelp}>
-              Request Help
-            </button>
+      {isLoadingRequest ? (
+        <section className="help-card">
+          <p>Checking your request...</p>
+        </section>
+      ) : requestError ? (
+        <section className="help-card">
+          <p>{requestError}</p>
+          <button
+            className="continue-chat-button"
+            onClick={() => setRetryCount((count) => count + 1)}
+          >
+            Try again
+          </button>
+        </section>
+      ) : activeRequest ? (
+        <section className="help-card active-chat-card">
+          <div className="active-chat-topic">
+            <span>💬</span>
+            <h2>{activeRequest.topic || "Help request"}</h2>
           </div>
-        </div>
 
-        <small>🔒 Only venue staff see your request</small>
-      </section>
+          <p className={`active-chat-status ${activeRequest.status}`}>
+            {activeRequest.status === "in_progress"
+              ? "Guardian has joined"
+              : "Waiting for a Guardian"}
+          </p>
+
+          <button className="continue-chat-button" onClick={handleContinueChat}>
+            Continue
+          </button>
+        </section>
+      ) : (
+        <section className="help-card">
+          <h1>Feeling uncomfortable?</h1>
+          <p>
+            Tap once. Staff or a trusted woman nearby will quietly come to you.
+          </p>
+
+          <div className="ring-outer">
+            <div className="ring-inner">
+              <button className="help-button" onClick={handleRequestHelp}>
+                Request Help
+              </button>
+            </div>
+          </div>
+
+          <small>🔒 Only venue staff see your request</small>
+        </section>
+      )}
 
       <a className="emergency" href="tel:100">
         In an emergency, call 100
