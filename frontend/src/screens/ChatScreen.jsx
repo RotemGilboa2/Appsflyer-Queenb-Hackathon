@@ -82,7 +82,7 @@ function ChatScreen({
 
     async function loadHistory() {
       try {
-        const history = await getMessages(CHAT_ID);
+        const history = await getMessages(CHAT_ID, currentUserId, isGuardian);
         if (!isActive) return;
         merge(history);
         setError("");
