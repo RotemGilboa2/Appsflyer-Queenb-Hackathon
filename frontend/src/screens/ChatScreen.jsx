@@ -75,14 +75,20 @@ function ChatScreen({
     function merge(list) {
       setMessages((prev) => {
         const byId = new Map(prev.map((m) => [m.id, m]));
-        list.forEach((m) => byId.set(m.id, toView(m)));
+        list.forEach((m) => {
+          if (!isGuardian && m.is_summary) return;
+          byId.set(m.id, toView(m));
+        });
         return [...byId.values()];
       });
     }
 
     async function loadHistory() {
       try {
-        const history = await getMessages(CHAT_ID);
+        const role = isGuardian ? "guardian" : "user";
+        console.log("📡 Loading history:", { CHAT_ID, currentUserId, role });
+        const history = await getMessages(CHAT_ID, currentUserId, role);
+        console.log("📥 History received:", history);
         if (!isActive) return;
         merge(history);
         setError("");
@@ -106,7 +112,10 @@ function ChatScreen({
 
       ws.onmessage = (event) => {
         const data = JSON.parse(event.data);
-        if (data.type === "new_message") merge([data]);
+        if (data.type === "new_message") {
+          if (!isGuardian && data.is_summary) return;
+          merge([data]);
+        }
       };
 
       ws.onerror = (err) => console.error("WebSocket error:", err);

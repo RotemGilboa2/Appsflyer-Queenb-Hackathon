@@ -33,12 +33,6 @@ function HomePage() {
   );
 
   function handleRequestHelp() {
-    if (activeChatId) {
-      setCurrentUserId("u2");
-      setIsChatOpen(true);
-      return;
-    }
-
     fetch("http://localhost:8000/help-requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
