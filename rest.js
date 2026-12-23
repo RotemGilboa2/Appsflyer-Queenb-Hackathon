@@ -18,17 +18,47 @@ router.get("/chats", async (req, res) => {
 router.get("/chats/:id/messages", async (req, res) => {
   try {
     const chatId = req.params.id;
+
+    const { user_id, userId, role, isGuardian: isGuardianParam } = req.query;
+    const effectiveUserId = user_id || userId;
+
+    const chatDoc = await db.collection("chats").doc(chatId).get();
+    if (!chatDoc.exists) {
+      return res.json([]);
+    }
+    const chatData = chatDoc.data();
+
+    const isGuardian =
+      isGuardianParam === "true" ||
+      role === "guardian" ||
+      (effectiveUserId &&
+        chatData.guardian_id &&
+        effectiveUserId === chatData.guardian_id) ||
+      effectiveUserId === "u1";
+
     const snapshot = await db
       .collection("messages")
       .where("chat_id", "==", chatId)
       .get();
 
-    const chatMessages = snapshot.docs
+    let chatMessages = snapshot.docs
       .map((doc) => ({
         id: doc.id,
         ...doc.data(),
       }))
       .sort((a, b) => (a.sent_at || "").localeCompare(b.sent_at || ""));
+
+    if (isGuardian) {
+      if (!chatData.guardian_joined_at) {
+        return res.json([]);
+      }
+      chatMessages = chatMessages.filter(
+        (m) => (m.sent_at || "") >= chatData.guardian_joined_at,
+      );
+    } else {
+      chatMessages = chatMessages.filter((m) => !m.is_summary);
+    }
+
     res.json(chatMessages);
   } catch (err) {
     console.error("GET /chats/:id/messages error:", err);
@@ -64,6 +94,7 @@ router.get("/help-requests/active", async (req, res) => {
 
 router.post("/help-requests", async (req, res) => {
   try {
+    console.log("🔥 POST /help-requests CALLED:", req.body);
     const { user_id, topic = "" } = req.body || {};
     if (!user_id) {
       return res.status(400).json({ error: "user_id is required" });
@@ -78,6 +109,7 @@ router.post("/help-requests", async (req, res) => {
 
     if (!existingSnap.empty) {
       const existingDoc = existingSnap.docs[0];
+      console.log("♻️ Returning existing request:", existingDoc.id);
       return res
         .status(200)
         .json({ id: existingDoc.id, ...existingDoc.data() });
@@ -90,6 +122,16 @@ router.post("/help-requests", async (req, res) => {
       guardian_id: null,
       created_at: now,
     });
+
+    await db.collection("messages").add({
+      chat_id: chatRef.id,
+      sender_id: "bot",
+      is_ai: true,
+      content:
+        "היי, אני כאן איתך. מלווה אנושית בדרך להצטרף לצ'אט. בינתיים, את יכולה לכתוב לי איפה את נמצאת או מה קורה?",
+      sent_at: now,
+    });
+    console.log("🤖 Welcome bot message created for chat:", chatRef.id);
 
     const newRequestData = {
       user_id,
@@ -151,11 +193,14 @@ router.patch("/help-requests/:id", async (req, res) => {
 
     if (prevStatus === "new" && nextStatus === "in_progress") {
       const chatId = updatedDoc.data().chat_id;
+      const joinedAt = new Date().toISOString();
 
-      if (updates.guardian_id && chatId) {
-        await db.collection("chats").doc(chatId).update({
-          guardian_id: updates.guardian_id,
-        });
+      if (chatId) {
+        const chatUpdate = { guardian_joined_at: joinedAt };
+        if (updates.guardian_id) {
+          chatUpdate.guardian_id = updates.guardian_id;
+        }
+        await db.collection("chats").doc(chatId).update(chatUpdate);
       }
 
       const msgsSnap = await db
@@ -175,7 +220,7 @@ router.patch("/help-requests/:id", async (req, res) => {
         is_ai: true,
         is_summary: true,
         content: summaryText,
-        sent_at: new Date().toISOString(),
+        sent_at: joinedAt,
       };
 
       const summaryDocRef = await db.collection("messages").add(summaryMsgData);

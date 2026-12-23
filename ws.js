@@ -87,6 +87,12 @@ function setupWebSocket(server) {
                 history,
               );
 
+              const isUrgent = botText.includes("[URGENT]");
+              const offerLearning = botText.includes("[OFFER_LEARNING]");
+              const cleanText = botText.replace(/\[(URGENT|OFFER_LEARNING)\]/g, "").trim();
+
+              if (isUrgent) await reqSnap.docs[0].ref.update({ is_urgent: true });
+
               const botMessageData = {
                 chat_id: data.chat_id,
                 sender_id: "bot",
