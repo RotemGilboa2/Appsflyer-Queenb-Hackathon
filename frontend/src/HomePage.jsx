@@ -1,7 +1,7 @@
 import { useState } from "react";
 import "./HomePage.css";
-import ChatScreen from "./screens/ChatScreen.jsx";
 import HelpRequest from "./HelpRequest.jsx";
+import ChatScreen from "./Screens/ChatScreen.jsx";
 import LogIn from "./LogIn.jsx";
 import { getCurrentUser, signOut } from "./services/authService.js";
 function HomePage() {

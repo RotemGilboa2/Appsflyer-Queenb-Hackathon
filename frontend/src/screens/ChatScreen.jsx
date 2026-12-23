@@ -163,6 +163,14 @@ function ChatScreen({
     let retryTimer;
 
     function toView(msg) {
+      if (msg.is_system) {
+        return {
+          id: msg.id,
+          content: msg.content,
+          type: "system",
+          sent_at: formatTime(msg.sent_at),
+        };
+      }
       const isBot = msg.is_ai || msg.sender_id === "bot";
       return {
         id: msg.id,
@@ -180,10 +188,27 @@ function ChatScreen({
     function merge(list) {
       setMessages((prev) => {
         const byId = new Map(prev.map((m) => [m.id, m]));
+
         list.forEach((m) => {
-          if (!isGuardian && m.is_summary) return;
+          if (m.is_summary && !isGuardian) {
+            const systemId = `system-joined-${m.id}`;
+
+            byId.set(
+              systemId,
+              toView({
+                id: systemId,
+                is_system: true,
+                content: "Guardian joined the chat",
+                sent_at: m.sent_at,
+              }),
+            );
+
+            if (!isGuardian) return;
+          }
+
           byId.set(m.id, toView(m));
         });
+
         return [...byId.values()];
       });
     }
@@ -223,23 +248,43 @@ function ChatScreen({
         if (
           data.type === "request_status_changed" &&
           data.chat_id === CHAT_ID &&
-          isGuardian &&
-          data.previous_guardian_id === currentUserId &&
           ["new", "closed"].includes(data.status)
         ) {
-          setIsChatDisabled(true);
-          setMessage("");
-          setIsConnected(false);
-          setIsLoading(false);
+          const isAffectedGuardian =
+            isGuardian && data.previous_guardian_id === currentUserId;
 
-          isActive = false;
-          clearTimeout(retryTimer);
-          ws.close();
+          if (isGuardian && !isAffectedGuardian) return;
+          const statusText = isGuardian
+            ? data.status === "closed"
+              ? "User closed the help request."
+              : "User requested another Guardian."
+            : data.status === "closed"
+              ? "You have closed the request, you can reopen it above."
+              : "You have requested help from another Guardian.";
+          merge([
+            {
+              id: crypto.randomUUID(),
+              is_system: true,
+              content: statusText,
+              sent_at: new Date().toISOString(),
+            },
+          ]);
+
+          if (isAffectedGuardian) {
+            setIsChatDisabled(true);
+            setMessage("");
+            setIsConnected(false);
+            setIsLoading(false);
+
+            isActive = false;
+            clearTimeout(retryTimer);
+            ws.close();
+          }
+
           return;
         }
 
         if (data.type === "new_message") {
-          if (!isGuardian && data.is_summary) return;
           merge([data]);
         }
       };
@@ -308,44 +353,42 @@ function ChatScreen({
       )}
 
       <main className="chat-messages">
-        {isChatDisabled && (
-          <p className="chat-status" role="status">
-            You are no longer assigned to this request.
-          </p>
-        )}
-
         {!isChatDisabled && !isConnected && !isLoading && (
           <p className="chat-status">Reconnecting...</p>
         )}
         {isLoading && <p className="chat-status">Loading messages...</p>}
         {error && <p className="chat-status">{error}</p>}
-        {messages.map((msg) => (
-          <div key={msg.id} className={`message ${msg.type}`}>
-            {msg.type === "bot" && (
-              <strong className="bot-name">🤖 Safe Night Bot</strong>
-            )}
-            {msg.content}
-            <span className="message-time">{msg.sent_at}</span>
-          </div>
-        ))}
+        {messages.map((msg) =>
+          msg.type === "system" ? (
+            <div key={msg.id} className="chat-system-message">
+              <span>{msg.content}</span>
+            </div>
+          ) : (
+            <div key={msg.id} className={`message ${msg.type}`}>
+              {msg.type === "bot" && (
+                <strong className="bot-name">🤖 Safe Night Bot</strong>
+              )}
+              {msg.content}
+              <span className="message-time">{msg.sent_at}</span>
+            </div>
+          ),
+        )}
         <div ref={messageEndRef} />
       </main>
-      <div className="quick-replies">
-        {!isChatDisabled && (
-          <div className="quick-replies">
-            {quickReplies.map((text) => (
-              <button
-                key={text}
-                className="quick-reply"
-                onClick={() => sendMessage(text)}
-                disabled={!isConnected || isLoading}
-              >
-                {text}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      {!isChatDisabled && (
+        <div className="quick-replies">
+          {quickReplies.map((text) => (
+            <button
+              key={text}
+              className="quick-reply"
+              onClick={() => sendMessage(text)}
+              disabled={!isConnected || isLoading}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
 
       <footer className="chat-input">
         <input
