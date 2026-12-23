@@ -1,7 +1,11 @@
 const express = require("express");
 const router = express.Router();
 const { db } = require("./firebase");
-const { generateTopicTitle, summarizeConversation } = require("./bot");
+const {
+  generateTopicTitle,
+  summarizeConversation,
+  generateLearningReply,
+} = require("./bot");
 const { broadcastToChat } = require("./ws");
 
 router.get("/chats", async (req, res) => {
@@ -243,6 +247,45 @@ router.patch("/help-requests/:id", async (req, res) => {
   } catch (err) {
     console.error("PATCH /help-requests/:id error:", err);
     res.status(500).json({ error: "Failed to update help request" });
+  }
+});
+
+router.post("/learning-chat", async (req, res) => {
+  try {
+    const { message, history = [] } = req.body || {};
+
+    if (
+      typeof message !== "string" ||
+      !message.trim() ||
+      message.length > 2000 ||
+      !Array.isArray(history)
+    ) {
+      return res.status(400).json({
+        error: "Invalid message or history",
+      });
+    }
+
+    const cleanHistory = history
+      .filter(
+        (m) =>
+          m &&
+          typeof m.content === "string" &&
+          ["bot", "user"].includes(m.sender_id),
+      )
+      .slice(-20)
+      .map((m) => ({
+        sender_id: m.sender_id,
+        content: m.content.slice(0, 2000),
+      }));
+
+    const reply = await generateLearningReply(message.trim(), cleanHistory);
+
+    res.json({ reply });
+  } catch (err) {
+    console.error("Learning chat error:", err.message);
+    res.status(503).json({
+      error: "Learning bot unavailable",
+    });
   }
 });
 

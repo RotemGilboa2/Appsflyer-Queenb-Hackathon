@@ -453,3 +453,25 @@ body {
 .continue-chat-button:hover {
   background: #ddd5ee;
 }
+.learning-button {
+  position: fixed;
+  bottom: 24px;
+  right: 20px;
+  width: 58px;
+  height: 58px;
+  border: none;
+  border-radius: 50%;
+  background: #5b478c;
+  color: white;
+  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  z-index: 100;
+}
+
+.learning-button:hover {
+  background: #493773;
+}

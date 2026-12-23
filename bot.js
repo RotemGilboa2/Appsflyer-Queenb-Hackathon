@@ -120,17 +120,40 @@ async function generateTopicTitle(firstMessage = "") {
   }
 }
 
-async function generateBotReply(userMessage = "", history = []) {
-  if (!openai) return mockBotReply(userMessage);
+async function generateBotReply(userMessage = "", history = [], mode = "help") {
+  const isLearning = mode === "learning";
+
+  if (!openai) {
+    if (isLearning) {
+      throw new Error("Learning bot unavailable");
+    }
+    return mockBotReply(userMessage);
+  }
 
   try {
     const formattedHistory = history
       .filter((m) => m.content)
-      .slice(-31, -1)
+      .slice(isLearning ? -30 : -31, isLearning ? undefined : -1)
       .map((m) => ({
         role: m.sender_id === "bot" ? "assistant" : "user",
         content: m.content,
       }));
+
+    const prompt = isLearning
+      ? SYSTEM_PROMPT +
+        `
+        # מצב לומדה ישיר
+        הנחיות אלו גוברות על הנחיות סותרות למעלה.
+        המשתמש כבר בחר להיכנס ללומדה.
+        התחל מיד בלומדה האינטראקטיבית הקיימת.
+        אין צורך להציע מעבר ללומדה.
+        ענה תמיד בעברית.
+        אין בקשת עזרה פעילה במסגרת הלומדה.
+        אל תטען שנשלחה פנייה או שמלווה בדרך.
+        במקרה של סכנה אמיתית, עצור את הלומדה
+        והפנה לאפשרויות העזרה המתאימות.
+      `
+      : SYSTEM_PROMPT;
 
     const res = await openai.chat.completions.create({
       model: MODEL,
@@ -139,18 +162,25 @@ async function generateBotReply(userMessage = "", history = []) {
       messages: [
         {
           role: "system",
-          content: SYSTEM_PROMPT,
+          content: prompt,
         },
         ...formattedHistory,
         { role: "user", content: userMessage },
       ],
     });
-    const rawReply =
-      res.choices[0]?.message?.content?.trim() || mockBotReply(userMessage);
+
+    const rawReply = res.choices[0]?.message?.content?.trim();
+
+    if (!rawReply) {
+      throw new Error("Empty bot response");
+    }
 
     return rawReply.replace(/\s*\[(OFFER_LEARNING|URGENT)\]\s*/g, "").trim();
   } catch (err) {
-    console.error("OpenAI generateBotReply error:", err.message);
+    console.error("OpenAI error:", err.message);
+
+    if (isLearning) throw err;
+
     return mockBotReply(userMessage);
   }
 }
@@ -185,9 +215,48 @@ async function summarizeConversation(history = []) {
     return mockSummarize(history);
   }
 }
+async function generateLearningReply(message, history = []) {
+  if (!openai) {
+    throw new Error("Learning bot is unavailable");
+  }
 
+  const formattedHistory = history.slice(-20).map((m) => ({
+    role: m.sender_id === "bot" ? "assistant" : "user",
+    content: m.content,
+  }));
+
+  const res = await openai.chat.completions.create({
+    model: MODEL,
+    temperature: 0.5,
+    max_tokens: 300,
+    messages: [
+      {
+        role: "system",
+        content: `
+          אתה מדריך הלומדה של Safe Night.
+          נהל שיחה אינטראקטיבית בנושא בטיחות בבילוי.
+          תן טיפ קצר ושאל שאלה או הצג סיטואציה.
+          התאם את ההמשך לתשובות המשתמש.
+          ענה בשפה שבה המשתמש פונה אליך.
+          אל תיצור בקשת עזרה ואל תטען שמלווה בדרך.
+          במקרה של סכנה אמיתית, הפסק את הלומדה
+          והפנה לאפשרויות העזרה המתאימות.
+        `,
+      },
+      ...formattedHistory,
+      { role: "user", content: message },
+    ],
+  });
+
+  const reply = res.choices[0]?.message?.content?.trim();
+
+  if (!reply) throw new Error("Empty bot response");
+
+  return reply;
+}
 module.exports = {
   generateTopicTitle,
   generateBotReply,
   summarizeConversation,
+  generateLearningReply,
 };

@@ -50,3 +50,12 @@ export const closeHelpRequest = (requestId) =>
       guardian_id: null,
     }),
   });
+
+export const sendLearningMessage = (message, history) =>
+  request("/learning-chat", {
+    method: "POST",
+    body: JSON.stringify({
+      message,
+      history,
+    }),
+  });

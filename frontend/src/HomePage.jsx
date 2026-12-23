@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import "./HomePage.css";
 import HelpRequest from "./HelpRequest.jsx";
 import ChatScreen from "./Screens/ChatScreen.jsx";
+import LearningChat from "./LearningChat.jsx";
 import LogIn from "./LogIn.jsx";
 import { getCurrentUser, signOut } from "./services/authService.js";
 import { getActiveHelpRequest } from "./services/apiService.js";
@@ -11,6 +12,7 @@ function HomePage() {
   const [isLoggedIn, setIsLoggedIn] = useState(() => !!getCurrentUser());
   const [userName, setUserName] = useState(() => getCurrentUser()?.name ?? "");
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isLearningOpen, setIsLearningOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [location, setLocation] = useState("Luna Bar");
   const [isLocationOpen, setIsLocationOpen] = useState(false);
@@ -287,10 +289,21 @@ function HomePage() {
           <small>🔒 Only venue staff see your request</small>
         </section>
       )}
-
+      <button
+        type="button"
+        className="learning-button"
+        onClick={() => setIsLearningOpen(true)}
+        aria-label="Open learning chat"
+        title="Learning Chat"
+      >
+        🎓
+      </button>
       <a className="emergency" href="tel:100">
         In an emergency, call 100
       </a>
+      {isLearningOpen && (
+        <LearningChat onClose={() => setIsLearningOpen(false)} />
+      )}
     </main>
   );
 }
