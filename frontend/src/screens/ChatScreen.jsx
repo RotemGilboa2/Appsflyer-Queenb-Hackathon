@@ -22,6 +22,7 @@ function ChatScreen({
   const [activeRequest, setActiveRequest] = useState(null);
   const [isUpdatingRequest, setIsUpdatingRequest] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState("");
+  const [isChatDisabled, setIsChatDisabled] = useState(false);
   const canManageRequest =
     !isGuardian &&
     Boolean(activeRequest?.id) &&
@@ -135,6 +136,7 @@ function ChatScreen({
   }
 
   function sendMessage(text) {
+    if (isChatDisabled) return;
     if (text.trim() === "") return;
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
       console.error("WebSocket is not connected yet");
@@ -214,7 +216,28 @@ function ChatScreen({
       };
 
       ws.onmessage = (event) => {
+        if (!isActive) return;
+
         const data = JSON.parse(event.data);
+
+        if (
+          data.type === "request_status_changed" &&
+          data.chat_id === CHAT_ID &&
+          isGuardian &&
+          data.previous_guardian_id === currentUserId &&
+          ["new", "closed"].includes(data.status)
+        ) {
+          setIsChatDisabled(true);
+          setMessage("");
+          setIsConnected(false);
+          setIsLoading(false);
+
+          isActive = false;
+          clearTimeout(retryTimer);
+          ws.close();
+          return;
+        }
+
         if (data.type === "new_message") {
           if (!isGuardian && data.is_summary) return;
           merge([data]);
@@ -285,7 +308,13 @@ function ChatScreen({
       )}
 
       <main className="chat-messages">
-        {!isConnected && !isLoading && (
+        {isChatDisabled && (
+          <p className="chat-status" role="status">
+            You are no longer assigned to this request.
+          </p>
+        )}
+
+        {!isChatDisabled && !isConnected && !isLoading && (
           <p className="chat-status">Reconnecting...</p>
         )}
         {isLoading && <p className="chat-status">Loading messages...</p>}
@@ -302,21 +331,28 @@ function ChatScreen({
         <div ref={messageEndRef} />
       </main>
       <div className="quick-replies">
-        {quickReplies.map((text) => (
-          <button
-            key={text}
-            className="quick-reply"
-            onClick={() => sendMessage(text)}
-          >
-            {text}
-          </button>
-        ))}
+        {!isChatDisabled && (
+          <div className="quick-replies">
+            {quickReplies.map((text) => (
+              <button
+                key={text}
+                className="quick-reply"
+                onClick={() => sendMessage(text)}
+                disabled={!isConnected || isLoading}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <footer className="chat-input">
         <input
           type="text"
-          placeholder="Write a message..."
+          placeholder={
+            isChatDisabled ? "Messaging disabled" : "Write a message..."
+          }
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={(e) => {
@@ -325,11 +361,19 @@ function ChatScreen({
             }
           }}
           disabled={
-            !isConnected || isLoading || (isRequestClosed && isGuardian)
+            isChatDisabled ||
+            !isConnected ||
+            isLoading ||
+            (isRequestClosed && isGuardian)
           }
         />
 
-        <button onClick={() => sendMessage(message)}>Send</button>
+        <button
+          onClick={() => sendMessage(message)}
+          disabled={isChatDisabled || !isConnected || isLoading}
+        >
+          Send
+        </button>
       </footer>
     </div>
   );

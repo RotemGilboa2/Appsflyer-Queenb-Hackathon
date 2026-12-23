@@ -200,3 +200,21 @@
   outline: 3px solid #3b2d5c;
   outline-offset: 2px;
 }
+.chat-input input:disabled {
+  background-color: #e1dfe5;
+  color: #625d68;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.chat-input input:disabled::placeholder {
+  color: #625d68;
+}
+
+.chat-input button:disabled {
+  background-color: #b7b2c4;
+  color: #463d55;
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: 1;
+}
