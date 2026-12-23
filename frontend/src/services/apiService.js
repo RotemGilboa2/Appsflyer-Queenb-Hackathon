@@ -29,3 +29,14 @@ export const getMessages = (chatId, userId, role) => {
   const query = params.toString() ? `?${params.toString()}` : "";
   return request(`/chats/${chatId}/messages${query}`);
 };
+
+export const getActiveHelpRequest = (userId) =>
+  request(`/help-requests/active?user_id=${encodeURIComponent(userId)}`);
+export const reopenHelpRequest = (requestId) =>
+  request(`/help-requests/${encodeURIComponent(requestId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      status: "new",
+      guardian_id: null,
+    }),
+  });
