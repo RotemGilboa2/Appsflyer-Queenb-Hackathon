@@ -5,6 +5,7 @@ import {
   WS_URL,
   getActiveHelpRequest,
   reopenHelpRequest,
+  closeHelpRequest,
 } from "../services/apiService.js";
 function ChatScreen({
   onBack,
@@ -25,8 +26,10 @@ function ChatScreen({
     !isGuardian &&
     Boolean(activeRequest?.id) &&
     activeRequest.chat_id === CHAT_ID &&
-    activeRequest.user_id === currentUserId &&
-    ["new", "in_progress"].includes(activeRequest.status);
+    activeRequest.user_id === currentUserId;
+
+  const isRequestClosed = activeRequest?.status === "closed";
+
   const quickReplies = isGuardian
     ? ["I'm on my way", "Where are you?", "You're not alone"]
     : ["By the main door", "Near the café", "Please come quickly"];
@@ -74,6 +77,7 @@ function ChatScreen({
       hour12: false,
     });
   }
+
   async function handleStillNeedHelp() {
     if (!canManageRequest || isUpdatingRequest) return;
 
@@ -97,6 +101,34 @@ function ChatScreen({
     } catch (err) {
       console.error("Error reopening request:", err);
       setRequestFeedback("Could not reopen your request. Please try again.");
+    } finally {
+      setIsUpdatingRequest(false);
+    }
+  }
+
+  async function handleResolved() {
+    if (!canManageRequest || isUpdatingRequest) return;
+
+    setIsUpdatingRequest(true);
+    setRequestFeedback("");
+
+    try {
+      const updatedRequest = await closeHelpRequest(activeRequest.id);
+
+      if (
+        updatedRequest?.id !== activeRequest.id ||
+        updatedRequest.chat_id !== CHAT_ID ||
+        updatedRequest.status !== "closed" ||
+        updatedRequest.guardian_id !== null
+      ) {
+        throw new Error("Request was not closed");
+      }
+
+      setActiveRequest(updatedRequest);
+      setRequestFeedback("Your request has been resolved.");
+    } catch (err) {
+      console.error("Error closing request:", err);
+      setRequestFeedback("Could not close your request. Please try again.");
     } finally {
       setIsUpdatingRequest(false);
     }
@@ -226,13 +258,27 @@ function ChatScreen({
           <small>{isGuardian ? "Guest" : "Lena Staff"}</small>
         </div>
       </header>
-      {canManageRequest && (
+      {canManageRequest && messages.length > 2 && (
         <div className="chat-request-actions">
-          <button type="button" className="still-need-help-button" disabled>
+          <button
+            type="button"
+            className="still-need-help-button"
+            onClick={handleStillNeedHelp}
+            disabled={isUpdatingRequest}
+          >
             Still Need Help
           </button>
 
-          <button type="button" className="resolved-button" disabled>
+          <button
+            type="button"
+            className="resolved-button"
+            onClick={handleResolved}
+            disabled={
+              isUpdatingRequest ||
+              !activeRequest ||
+              activeRequest.status === "closed"
+            }
+          >
             I'm Safe Now
           </button>
         </div>
@@ -278,6 +324,9 @@ function ChatScreen({
               sendMessage(message);
             }
           }}
+          disabled={
+            !isConnected || isLoading || (isRequestClosed && isGuardian)
+          }
         />
 
         <button onClick={() => sendMessage(message)}>Send</button>
