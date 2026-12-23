@@ -2,6 +2,7 @@ export const API_URL = "http://localhost:8000";
 export const WS_URL = "ws://localhost:8000";
 
 async function request(path, options) {
+  console.log("API request:", path, options);
   const res = await fetch(API_URL + path, {
     headers: { "Content-Type": "application/json" },
     ...options,
@@ -16,12 +17,19 @@ export const takeHelpRequest = (requestId, guardianId) =>
   request(`/help-requests/${requestId}`, {
     method: "PATCH",
     body: JSON.stringify({
-      status: "assigned",
-      assigned_guardian_id: guardianId,
+      status: "in_progress",
+      guardian_id: guardianId,
     }),
   });
 
-export const getMessages = (chatId) => request(`/chats/${chatId}/messages`);
+export const getMessages = (chatId, userId, role) => {
+  const params = new URLSearchParams();
+  if (userId) params.set("user_id", userId);
+  if (role) params.set("role", role);
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return request(`/chats/${chatId}/messages${query}`);
+};
+
 export const getActiveHelpRequest = (userId) =>
   request(`/help-requests/active?user_id=${encodeURIComponent(userId)}`);
 export const reopenHelpRequest = (requestId) =>
