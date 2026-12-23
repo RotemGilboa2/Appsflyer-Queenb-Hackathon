@@ -226,7 +226,19 @@ router.patch("/help-requests/:id", async (req, res) => {
       const summaryDocRef = await db.collection("messages").add(summaryMsgData);
       broadcastToChat(chatId, { id: summaryDocRef.id, ...summaryMsgData });
     }
+    if (prevStatus !== nextStatus && ["new", "closed"].includes(nextStatus)) {
+      const chatId = updatedDoc.data().chat_id;
 
+      if (chatId) {
+        broadcastToChat(chatId, {
+          type: "request_status_changed",
+          request_id: requestId,
+          chat_id: chatId,
+          status: nextStatus,
+          previous_guardian_id: doc.data().guardian_id ?? null,
+        });
+      }
+    }
     res.json({ id: updatedDoc.id, ...updatedDoc.data() });
   } catch (err) {
     console.error("PATCH /help-requests/:id error:", err);

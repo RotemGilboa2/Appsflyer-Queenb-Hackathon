@@ -5,6 +5,7 @@ import {
   WS_URL,
   getActiveHelpRequest,
   reopenHelpRequest,
+  closeHelpRequest,
 } from "../services/apiService.js";
 function ChatScreen({
   onBack,
@@ -21,12 +22,15 @@ function ChatScreen({
   const [activeRequest, setActiveRequest] = useState(null);
   const [isUpdatingRequest, setIsUpdatingRequest] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState("");
+  const [isChatDisabled, setIsChatDisabled] = useState(false);
   const canManageRequest =
     !isGuardian &&
     Boolean(activeRequest?.id) &&
     activeRequest.chat_id === CHAT_ID &&
-    activeRequest.user_id === currentUserId &&
-    ["new", "in_progress"].includes(activeRequest.status);
+    activeRequest.user_id === currentUserId;
+
+  const isRequestClosed = activeRequest?.status === "closed";
+
   const quickReplies = isGuardian
     ? ["I'm on my way", "Where are you?", "You're not alone"]
     : ["By the main door", "Near the café", "Please come quickly"];
@@ -74,6 +78,7 @@ function ChatScreen({
       hour12: false,
     });
   }
+
   async function handleStillNeedHelp() {
     if (!canManageRequest || isUpdatingRequest) return;
 
@@ -102,7 +107,36 @@ function ChatScreen({
     }
   }
 
+  async function handleResolved() {
+    if (!canManageRequest || isUpdatingRequest) return;
+
+    setIsUpdatingRequest(true);
+    setRequestFeedback("");
+
+    try {
+      const updatedRequest = await closeHelpRequest(activeRequest.id);
+
+      if (
+        updatedRequest?.id !== activeRequest.id ||
+        updatedRequest.chat_id !== CHAT_ID ||
+        updatedRequest.status !== "closed" ||
+        updatedRequest.guardian_id !== null
+      ) {
+        throw new Error("Request was not closed");
+      }
+
+      setActiveRequest(updatedRequest);
+      setRequestFeedback("Your request has been resolved.");
+    } catch (err) {
+      console.error("Error closing request:", err);
+      setRequestFeedback("Could not close your request. Please try again.");
+    } finally {
+      setIsUpdatingRequest(false);
+    }
+  }
+
   function sendMessage(text) {
+    if (isChatDisabled) return;
     if (text.trim() === "") return;
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
       console.error("WebSocket is not connected yet");
@@ -182,7 +216,28 @@ function ChatScreen({
       };
 
       ws.onmessage = (event) => {
+        if (!isActive) return;
+
         const data = JSON.parse(event.data);
+
+        if (
+          data.type === "request_status_changed" &&
+          data.chat_id === CHAT_ID &&
+          isGuardian &&
+          data.previous_guardian_id === currentUserId &&
+          ["new", "closed"].includes(data.status)
+        ) {
+          setIsChatDisabled(true);
+          setMessage("");
+          setIsConnected(false);
+          setIsLoading(false);
+
+          isActive = false;
+          clearTimeout(retryTimer);
+          ws.close();
+          return;
+        }
+
         if (data.type === "new_message") {
           if (!isGuardian && data.is_summary) return;
           merge([data]);
@@ -226,20 +281,40 @@ function ChatScreen({
           <small>{isGuardian ? "Guest" : "Lena Staff"}</small>
         </div>
       </header>
-      {canManageRequest && (
+      {canManageRequest && messages.length > 2 && (
         <div className="chat-request-actions">
-          <button type="button" className="still-need-help-button" disabled>
+          <button
+            type="button"
+            className="still-need-help-button"
+            onClick={handleStillNeedHelp}
+            disabled={isUpdatingRequest}
+          >
             Still Need Help
           </button>
 
-          <button type="button" className="resolved-button" disabled>
+          <button
+            type="button"
+            className="resolved-button"
+            onClick={handleResolved}
+            disabled={
+              isUpdatingRequest ||
+              !activeRequest ||
+              activeRequest.status === "closed"
+            }
+          >
             I'm Safe Now
           </button>
         </div>
       )}
 
       <main className="chat-messages">
-        {!isConnected && !isLoading && (
+        {isChatDisabled && (
+          <p className="chat-status" role="status">
+            You are no longer assigned to this request.
+          </p>
+        )}
+
+        {!isChatDisabled && !isConnected && !isLoading && (
           <p className="chat-status">Reconnecting...</p>
         )}
         {isLoading && <p className="chat-status">Loading messages...</p>}
@@ -256,21 +331,28 @@ function ChatScreen({
         <div ref={messageEndRef} />
       </main>
       <div className="quick-replies">
-        {quickReplies.map((text) => (
-          <button
-            key={text}
-            className="quick-reply"
-            onClick={() => sendMessage(text)}
-          >
-            {text}
-          </button>
-        ))}
+        {!isChatDisabled && (
+          <div className="quick-replies">
+            {quickReplies.map((text) => (
+              <button
+                key={text}
+                className="quick-reply"
+                onClick={() => sendMessage(text)}
+                disabled={!isConnected || isLoading}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <footer className="chat-input">
         <input
           type="text"
-          placeholder="Write a message..."
+          placeholder={
+            isChatDisabled ? "Messaging disabled" : "Write a message..."
+          }
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={(e) => {
@@ -278,9 +360,20 @@ function ChatScreen({
               sendMessage(message);
             }
           }}
+          disabled={
+            isChatDisabled ||
+            !isConnected ||
+            isLoading ||
+            (isRequestClosed && isGuardian)
+          }
         />
 
-        <button onClick={() => sendMessage(message)}>Send</button>
+        <button
+          onClick={() => sendMessage(message)}
+          disabled={isChatDisabled || !isConnected || isLoading}
+        >
+          Send
+        </button>
       </footer>
     </div>
   );

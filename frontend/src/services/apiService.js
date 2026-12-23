@@ -32,11 +32,21 @@ export const getMessages = (chatId, userId, role) => {
 
 export const getActiveHelpRequest = (userId) =>
   request(`/help-requests/active?user_id=${encodeURIComponent(userId)}`);
+
 export const reopenHelpRequest = (requestId) =>
   request(`/help-requests/${encodeURIComponent(requestId)}`, {
     method: "PATCH",
     body: JSON.stringify({
       status: "new",
+      guardian_id: null,
+    }),
+  });
+
+export const closeHelpRequest = (requestId) =>
+  request(`/help-requests/${encodeURIComponent(requestId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      status: "closed",
       guardian_id: null,
     }),
   });
