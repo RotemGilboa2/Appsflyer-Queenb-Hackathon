@@ -1,7 +1,11 @@
 import "./ChatScreen.css";
 import { useRef, useState, useEffect } from "react";
-import { getMessages, WS_URL } from "../services/apiService.js";
-
+import {
+  getMessages,
+  WS_URL,
+  getActiveHelpRequest,
+  reopenHelpRequest,
+} from "../services/apiService.js";
 function ChatScreen({
   onBack,
   currentUserId = "u2",
@@ -14,11 +18,51 @@ function ChatScreen({
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState("");
   const isGuardian = currentUserId === "u1";
+  const [activeRequest, setActiveRequest] = useState(null);
+  const [isUpdatingRequest, setIsUpdatingRequest] = useState(false);
+  const [requestFeedback, setRequestFeedback] = useState("");
+  const canManageRequest =
+    !isGuardian &&
+    Boolean(activeRequest?.id) &&
+    activeRequest.chat_id === CHAT_ID &&
+    activeRequest.user_id === currentUserId &&
+    ["new", "in_progress"].includes(activeRequest.status);
   const quickReplies = isGuardian
     ? ["I'm on my way", "Where are you?", "You're not alone"]
     : ["By the main door", "Near the café", "Please come quickly"];
 
   const wsRef = useRef(null);
+  useEffect(() => {
+    if (isGuardian || !CHAT_ID || !currentUserId) {
+      setActiveRequest(null);
+      return;
+    }
+
+    let isActive = true;
+
+    async function loadActiveRequest() {
+      try {
+        const data = await getActiveHelpRequest(currentUserId);
+
+        if (!isActive) return;
+
+        setActiveRequest(
+          data?.chat_id === CHAT_ID && data?.user_id === currentUserId
+            ? data
+            : null,
+        );
+      } catch (err) {
+        console.error("Error loading active request:", err);
+        if (isActive) setActiveRequest(null);
+      }
+    }
+
+    loadActiveRequest();
+
+    return () => {
+      isActive = false;
+    };
+  }, [currentUserId, CHAT_ID, isGuardian]);
 
   function formatTime(isoOrDate) {
     if (!isoOrDate) return "";
@@ -29,6 +73,33 @@ function ChatScreen({
       minute: "2-digit",
       hour12: false,
     });
+  }
+  async function handleStillNeedHelp() {
+    if (!canManageRequest || isUpdatingRequest) return;
+
+    setIsUpdatingRequest(true);
+    setRequestFeedback("");
+
+    try {
+      const updatedRequest = await reopenHelpRequest(activeRequest.id);
+
+      if (
+        updatedRequest?.id !== activeRequest.id ||
+        updatedRequest.chat_id !== CHAT_ID ||
+        updatedRequest.status !== "new" ||
+        updatedRequest.guardian_id !== null
+      ) {
+        throw new Error("Request was not reopened");
+      }
+
+      setActiveRequest(updatedRequest);
+      setRequestFeedback("Your request is open again.");
+    } catch (err) {
+      console.error("Error reopening request:", err);
+      setRequestFeedback("Could not reopen your request. Please try again.");
+    } finally {
+      setIsUpdatingRequest(false);
+    }
   }
 
   function sendMessage(text) {
@@ -146,6 +217,17 @@ function ChatScreen({
           <small>{isGuardian ? "Guest" : "Lena Staff"}</small>
         </div>
       </header>
+      {canManageRequest && (
+        <div className="chat-request-actions">
+          <button type="button" className="still-need-help-button" disabled>
+            Still Need Help
+          </button>
+
+          <button type="button" className="resolved-button" disabled>
+            I'm Safe Now
+          </button>
+        </div>
+      )}
 
       <main className="chat-messages">
         {!isConnected && !isLoading && (
